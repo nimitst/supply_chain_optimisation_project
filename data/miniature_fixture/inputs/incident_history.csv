@@ -1,0 +1,4 @@
+incident_id,target_entity_type,target_entity_id,event_type,start_date,end_date,severity,capacity_multiplier,transit_multiplier,cost_multiplier,description
+INC-00001,NODE,NODE-0003,OUTAGE,2026-11-03,2026-11-10,HIGH,0.4,,,Planned maintenance outage at the Borealis crystal works reduced short-term output.
+INC-00002,LANE,LANE-00005,WEATHER,2026-11-15,2026-11-17,MEDIUM,,1.6,,North Sea storm activity increased transit times on the Borealis-to-Halvard sea lane.
+INC-00003,RECIPE,RCP-00004,QUALITY,2026-12-01,2026-12-03,LOW,0.85,,,A quality hold at Halvard die finishing temporarily reduced usable output capacity.

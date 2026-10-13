@@ -1,0 +1,4 @@
+plant_id,plant_name,primary_role,base_currency,plant_priority_weight,customer_region
+NODE-0011,Dortmund,Variable-speed drives and high-capacity control systems,EUR,1.5,EU_WEST
+NODE-0012,Katowice,Standard control units and monitoring devices,EUR,1.0,EU_EAST
+NODE-0013,Zaragoza,Remote monitoring units and regional configurations,EUR,1.0,EU_SOUTH

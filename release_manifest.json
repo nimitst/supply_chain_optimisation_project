@@ -1,0 +1,1265 @@
+{
+  "configuration_version": "0.3.6",
+  "data_contract_version": "0.3.3",
+  "dataset_package_ids": [
+    "BASE",
+    "SCN-01",
+    "SCN-02",
+    "SCN-03",
+    "SCN-04",
+    "SCN-05"
+  ],
+  "dataset_packages": {
+    "BASE": {
+      "file_count": 25,
+      "manifest_sha256": "4452255ed7e6a476e6f75fc8d43ae58a6b4aa88f61804ebcc8a95295dba4563a",
+      "row_count": 5564
+    },
+    "SCN-01": {
+      "file_count": 25,
+      "manifest_sha256": "2dc9de9500f864171af6c492df9088b4cb3b1ad4055717ebcf879db273ab0c43",
+      "row_count": 5567
+    },
+    "SCN-02": {
+      "file_count": 25,
+      "manifest_sha256": "f5843cb39bad31867715db6d0932ec2830ba268341a46d59ac6a4bd26901ddce",
+      "row_count": 5574
+    },
+    "SCN-03": {
+      "file_count": 25,
+      "manifest_sha256": "4353e9f938ee98273ccdbe4920ca65427eea32b5dacc9a5ebeae721e905fdfc7",
+      "row_count": 5567
+    },
+    "SCN-04": {
+      "file_count": 25,
+      "manifest_sha256": "064db9d59576013b60ab8b24b07692668dc4c668e7bee99e1fb8c2435e5730f1",
+      "row_count": 5574
+    },
+    "SCN-05": {
+      "file_count": 25,
+      "manifest_sha256": "e76900a32490f94bb5a53f0fd03b98d8f4e4580417f3e3287cc1f318e6d5eaeb",
+      "row_count": 5593
+    }
+  },
+  "files": [
+    {
+      "bytes": 799,
+      "path": "AI_NATIVE_WORKING_GUIDE.md",
+      "sha256": "c11b54d21680c70bc509b56d119666b0069de1f169b8b279b2113477ad7d7c29"
+    },
+    {
+      "bytes": 13554,
+      "path": "APPLICATION_AND_EVIDENCE_GUIDE.md",
+      "sha256": "462f8cd275256aa3c6be6bb7e17ddd07db79d15b9e96fd03cb00853d218792be"
+    },
+    {
+      "bytes": 2691,
+      "path": "ASSESSMENT_RUBRIC.md",
+      "sha256": "60b36a31c002be828ff768f913bc67ca4dfe19f66d16927edeb717fbecd81de3"
+    },
+    {
+      "bytes": 10689,
+      "path": "CAPSTONE_BRIEF.md",
+      "sha256": "78ceb23018c3a52b93d6252742ef89dfaf13857e380186275ca70e452efa3a62"
+    },
+    {
+      "bytes": 6820,
+      "path": "COST_POLICY.md",
+      "sha256": "9d12b092f4f4e7362a90c9f49420fed79146aaa4ad5e52822094f5a67117b9e5"
+    },
+    {
+      "bytes": 1940,
+      "path": "DATASET_GUIDE.md",
+      "sha256": "3de401246a95e59367d162969b0e9c51e9b9d414a8c3c48b5077330fa17b49c7"
+    },
+    {
+      "bytes": 49503,
+      "path": "DATA_DICTIONARY.md",
+      "sha256": "f78e7c1318dc6221fc782a7243f98d6b31f1d8676a42bd3fe14d92e6b1310bef"
+    },
+    {
+      "bytes": 803,
+      "path": "PRODUCTION_READINESS_GUIDE.md",
+      "sha256": "8edcc7caee2edd15f22cf50457c2c6c4b01cea690cbada69ec5e1f0f3b502114"
+    },
+    {
+      "bytes": 2575,
+      "path": "README.md",
+      "sha256": "3fd861b1a6f6658e1b50019a3cda80ac8c947678622145253f62331e8f4f2966"
+    },
+    {
+      "bytes": 17310,
+      "path": "TASK_REQUIREMENTS.md",
+      "sha256": "b0e4a36b960f3e7835fa0dc70c9162c3ea10c896cdd434c4ddd168ea95ff9921"
+    },
+    {
+      "bytes": 54552,
+      "path": "data/datasets/BASE/data/conversion_costs.csv",
+      "sha256": "b864858c1490b8e1b2fa951163296ba1d4d9c690e986aeb261520d21b2e4128e"
+    },
+    {
+      "bytes": 3299,
+      "path": "data/datasets/BASE/data/cost_allocation_rules.csv",
+      "sha256": "9fd028bdd68c1413fb15cdb7f3713e2c0fe3dd9c40780073732cb773059fa1c2"
+    },
+    {
+      "bytes": 308,
+      "path": "data/datasets/BASE/data/disruption_impacts.csv",
+      "sha256": "3eadd8c8ce4efe1189a5071396fae275fab9fbd4e70acfc7658146b8193a2958"
+    },
+    {
+      "bytes": 233,
+      "path": "data/datasets/BASE/data/disruption_scenarios.csv",
+      "sha256": "1c2e9b844149e63860c77e1c76ab6c7f5fdbb2fad8a7620f1f9c51d7261b755e"
+    },
+    {
+      "bytes": 23248,
+      "path": "data/datasets/BASE/data/external_source_prices.csv",
+      "sha256": "0013f384b1528879d2a7fa6467b1730f6b4fe5718dfd83e01f48749d0fa4aa24"
+    },
+    {
+      "bytes": 8818,
+      "path": "data/datasets/BASE/data/fx_rates.csv",
+      "sha256": "11d5d34db42bd0e389d729d705dc2deb6ff12db4a67e68d2496f7b47fa9b2860"
+    },
+    {
+      "bytes": 7240,
+      "path": "data/datasets/BASE/data/import_duty_rates.csv",
+      "sha256": "5d6b1688f6b1a64d335a2b9f7a14cb72c131915fef98bc500554d289d827f25e"
+    },
+    {
+      "bytes": 4768,
+      "path": "data/datasets/BASE/data/incident_history.csv",
+      "sha256": "2237578a0af9cf40e4048b8815cb87ee9f61ab82f278360d91b8a97f03190f60"
+    },
+    {
+      "bytes": 1209,
+      "path": "data/datasets/BASE/data/incoterm_rules.csv",
+      "sha256": "34ac44783826a70a80e5328895d53ad90c910e268b98a8f1b3c9369d2d617d8e"
+    },
+    {
+      "bytes": 9493,
+      "path": "data/datasets/BASE/data/inventory_policies.csv",
+      "sha256": "16c7eb2447b83d25946b77a471008425d40f4907a7cc3bd168112c0b72129fda"
+    },
+    {
+      "bytes": 12957,
+      "path": "data/datasets/BASE/data/material_flow_approvals.csv",
+      "sha256": "fee9530a2ce047f8aef2bf36872f21983ccf760d401aafc4c32368ccd32c8826"
+    },
+    {
+      "bytes": 3333,
+      "path": "data/datasets/BASE/data/materials.csv",
+      "sha256": "59ad62cb49dfc4e8d1994ca9f62caf6e6ed0c845a5f80c49a2ff3e9682495857"
+    },
+    {
+      "bytes": 6406,
+      "path": "data/datasets/BASE/data/network_nodes.csv",
+      "sha256": "4513fb49283187ed737a183bc0ae8de7018005c20697a086a163ce9c1c57ad61"
+    },
+    {
+      "bytes": 4673,
+      "path": "data/datasets/BASE/data/opening_inventory.csv",
+      "sha256": "e5131a2e7742572029afd7b474b9ed088060db78a09e9fca62a6ccb5d718f8fd"
+    },
+    {
+      "bytes": 758,
+      "path": "data/datasets/BASE/data/planning_calendar.csv",
+      "sha256": "69a6a6dc71dd06ce1e33925cceab29dd2f12f9d1c333d0af598021548f45c684"
+    },
+    {
+      "bytes": 447,
+      "path": "data/datasets/BASE/data/plants.csv",
+      "sha256": "6c6dbc176c666d5071442a8222f516c8e86ae5736d527b86e53b74c21d6dd8f2"
+    },
+    {
+      "bytes": 12141,
+      "path": "data/datasets/BASE/data/shipping_lanes.csv",
+      "sha256": "43f0cd368a4bb51ecc5d4926809ec872bec75303151e532e723ced3d3f12ff11"
+    },
+    {
+      "bytes": 14310,
+      "path": "data/datasets/BASE/data/source_capacity.csv",
+      "sha256": "8409c4774cf68f03d07f67725999040bcf7ad5902cb7dfe2d134e2d595ee7ced"
+    },
+    {
+      "bytes": 1785,
+      "path": "data/datasets/BASE/data/supplier_organisations.csv",
+      "sha256": "94c9b218b8af8a65ae4ba6019d1d99b4d019dc228a88e68bcc4cd005f4603b45"
+    },
+    {
+      "bytes": 166909,
+      "path": "data/datasets/BASE/data/supplier_performance_history.csv",
+      "sha256": "db76dd53ff55859c9c8e521118217338aa28465a253b17694e1ca13276fb341d"
+    },
+    {
+      "bytes": 10814,
+      "path": "data/datasets/BASE/data/supply_contracts.csv",
+      "sha256": "6eb09c334eb35c3bdb81ca185e6d520912e5cb5cacac674b671012c96c99bb9c"
+    },
+    {
+      "bytes": 13635,
+      "path": "data/datasets/BASE/data/terminal_demand.csv",
+      "sha256": "fd5fa94594acb03873f86cec7d6bcb41e475c95b900b19c8a21c963e622d2686"
+    },
+    {
+      "bytes": 43136,
+      "path": "data/datasets/BASE/data/transformation_capacity.csv",
+      "sha256": "025f9417b033113162d162cec8ad05632816675aa6889070c1f5fbe484773c2f"
+    },
+    {
+      "bytes": 2353,
+      "path": "data/datasets/BASE/data/transformation_inputs.csv",
+      "sha256": "8aec0ae8fb5ac0d33b5d5b6d08376c3433136b160e9a40445cdda43a3560300c"
+    },
+    {
+      "bytes": 3882,
+      "path": "data/datasets/BASE/data/transformation_recipes.csv",
+      "sha256": "4e1f1a19a295c2d54f8ed6071e24a2afddc4150d2d2332ed0c57b3358eb8ee40"
+    },
+    {
+      "bytes": 4155,
+      "path": "data/datasets/BASE/dataset_manifest.json",
+      "sha256": "4452255ed7e6a476e6f75fc8d43ae58a6b4aa88f61804ebcc8a95295dba4563a"
+    },
+    {
+      "bytes": 54552,
+      "path": "data/datasets/SCN-01/data/conversion_costs.csv",
+      "sha256": "b864858c1490b8e1b2fa951163296ba1d4d9c690e986aeb261520d21b2e4128e"
+    },
+    {
+      "bytes": 3299,
+      "path": "data/datasets/SCN-01/data/cost_allocation_rules.csv",
+      "sha256": "9fd028bdd68c1413fb15cdb7f3713e2c0fe3dd9c40780073732cb773059fa1c2"
+    },
+    {
+      "bytes": 707,
+      "path": "data/datasets/SCN-01/data/disruption_impacts.csv",
+      "sha256": "38b6ecf66c8ac1831a0f2b095fa395b8fcb4e665e9558765ede809f58137f76a"
+    },
+    {
+      "bytes": 259,
+      "path": "data/datasets/SCN-01/data/disruption_scenarios.csv",
+      "sha256": "1e397696c2cdbbdf31ec503e1709d921cd51ef8d5783f7086d24a8b863b60302"
+    },
+    {
+      "bytes": 23248,
+      "path": "data/datasets/SCN-01/data/external_source_prices.csv",
+      "sha256": "0013f384b1528879d2a7fa6467b1730f6b4fe5718dfd83e01f48749d0fa4aa24"
+    },
+    {
+      "bytes": 8818,
+      "path": "data/datasets/SCN-01/data/fx_rates.csv",
+      "sha256": "11d5d34db42bd0e389d729d705dc2deb6ff12db4a67e68d2496f7b47fa9b2860"
+    },
+    {
+      "bytes": 7240,
+      "path": "data/datasets/SCN-01/data/import_duty_rates.csv",
+      "sha256": "5d6b1688f6b1a64d335a2b9f7a14cb72c131915fef98bc500554d289d827f25e"
+    },
+    {
+      "bytes": 4768,
+      "path": "data/datasets/SCN-01/data/incident_history.csv",
+      "sha256": "2237578a0af9cf40e4048b8815cb87ee9f61ab82f278360d91b8a97f03190f60"
+    },
+    {
+      "bytes": 1209,
+      "path": "data/datasets/SCN-01/data/incoterm_rules.csv",
+      "sha256": "34ac44783826a70a80e5328895d53ad90c910e268b98a8f1b3c9369d2d617d8e"
+    },
+    {
+      "bytes": 9493,
+      "path": "data/datasets/SCN-01/data/inventory_policies.csv",
+      "sha256": "16c7eb2447b83d25946b77a471008425d40f4907a7cc3bd168112c0b72129fda"
+    },
+    {
+      "bytes": 12957,
+      "path": "data/datasets/SCN-01/data/material_flow_approvals.csv",
+      "sha256": "fee9530a2ce047f8aef2bf36872f21983ccf760d401aafc4c32368ccd32c8826"
+    },
+    {
+      "bytes": 3333,
+      "path": "data/datasets/SCN-01/data/materials.csv",
+      "sha256": "59ad62cb49dfc4e8d1994ca9f62caf6e6ed0c845a5f80c49a2ff3e9682495857"
+    },
+    {
+      "bytes": 6406,
+      "path": "data/datasets/SCN-01/data/network_nodes.csv",
+      "sha256": "4513fb49283187ed737a183bc0ae8de7018005c20697a086a163ce9c1c57ad61"
+    },
+    {
+      "bytes": 4673,
+      "path": "data/datasets/SCN-01/data/opening_inventory.csv",
+      "sha256": "e5131a2e7742572029afd7b474b9ed088060db78a09e9fca62a6ccb5d718f8fd"
+    },
+    {
+      "bytes": 758,
+      "path": "data/datasets/SCN-01/data/planning_calendar.csv",
+      "sha256": "69a6a6dc71dd06ce1e33925cceab29dd2f12f9d1c333d0af598021548f45c684"
+    },
+    {
+      "bytes": 447,
+      "path": "data/datasets/SCN-01/data/plants.csv",
+      "sha256": "6c6dbc176c666d5071442a8222f516c8e86ae5736d527b86e53b74c21d6dd8f2"
+    },
+    {
+      "bytes": 12141,
+      "path": "data/datasets/SCN-01/data/shipping_lanes.csv",
+      "sha256": "43f0cd368a4bb51ecc5d4926809ec872bec75303151e532e723ced3d3f12ff11"
+    },
+    {
+      "bytes": 14310,
+      "path": "data/datasets/SCN-01/data/source_capacity.csv",
+      "sha256": "8409c4774cf68f03d07f67725999040bcf7ad5902cb7dfe2d134e2d595ee7ced"
+    },
+    {
+      "bytes": 1785,
+      "path": "data/datasets/SCN-01/data/supplier_organisations.csv",
+      "sha256": "94c9b218b8af8a65ae4ba6019d1d99b4d019dc228a88e68bcc4cd005f4603b45"
+    },
+    {
+      "bytes": 166909,
+      "path": "data/datasets/SCN-01/data/supplier_performance_history.csv",
+      "sha256": "db76dd53ff55859c9c8e521118217338aa28465a253b17694e1ca13276fb341d"
+    },
+    {
+      "bytes": 10814,
+      "path": "data/datasets/SCN-01/data/supply_contracts.csv",
+      "sha256": "6eb09c334eb35c3bdb81ca185e6d520912e5cb5cacac674b671012c96c99bb9c"
+    },
+    {
+      "bytes": 13635,
+      "path": "data/datasets/SCN-01/data/terminal_demand.csv",
+      "sha256": "fd5fa94594acb03873f86cec7d6bcb41e475c95b900b19c8a21c963e622d2686"
+    },
+    {
+      "bytes": 43136,
+      "path": "data/datasets/SCN-01/data/transformation_capacity.csv",
+      "sha256": "025f9417b033113162d162cec8ad05632816675aa6889070c1f5fbe484773c2f"
+    },
+    {
+      "bytes": 2353,
+      "path": "data/datasets/SCN-01/data/transformation_inputs.csv",
+      "sha256": "8aec0ae8fb5ac0d33b5d5b6d08376c3433136b160e9a40445cdda43a3560300c"
+    },
+    {
+      "bytes": 3882,
+      "path": "data/datasets/SCN-01/data/transformation_recipes.csv",
+      "sha256": "4e1f1a19a295c2d54f8ed6071e24a2afddc4150d2d2332ed0c57b3358eb8ee40"
+    },
+    {
+      "bytes": 4159,
+      "path": "data/datasets/SCN-01/dataset_manifest.json",
+      "sha256": "2dc9de9500f864171af6c492df9088b4cb3b1ad4055717ebcf879db273ab0c43"
+    },
+    {
+      "bytes": 54552,
+      "path": "data/datasets/SCN-02/data/conversion_costs.csv",
+      "sha256": "b864858c1490b8e1b2fa951163296ba1d4d9c690e986aeb261520d21b2e4128e"
+    },
+    {
+      "bytes": 3299,
+      "path": "data/datasets/SCN-02/data/cost_allocation_rules.csv",
+      "sha256": "9fd028bdd68c1413fb15cdb7f3713e2c0fe3dd9c40780073732cb773059fa1c2"
+    },
+    {
+      "bytes": 1608,
+      "path": "data/datasets/SCN-02/data/disruption_impacts.csv",
+      "sha256": "f244b84a1fae3bfb808617e8be38d95648fb44ee9bc76fa1d953cc4cf0ea0f2d"
+    },
+    {
+      "bytes": 293,
+      "path": "data/datasets/SCN-02/data/disruption_scenarios.csv",
+      "sha256": "17a03ad643c074d21ac2cd71a0824acb28c59e82d2a5b96585468ad893dbc586"
+    },
+    {
+      "bytes": 23248,
+      "path": "data/datasets/SCN-02/data/external_source_prices.csv",
+      "sha256": "0013f384b1528879d2a7fa6467b1730f6b4fe5718dfd83e01f48749d0fa4aa24"
+    },
+    {
+      "bytes": 8818,
+      "path": "data/datasets/SCN-02/data/fx_rates.csv",
+      "sha256": "11d5d34db42bd0e389d729d705dc2deb6ff12db4a67e68d2496f7b47fa9b2860"
+    },
+    {
+      "bytes": 7240,
+      "path": "data/datasets/SCN-02/data/import_duty_rates.csv",
+      "sha256": "5d6b1688f6b1a64d335a2b9f7a14cb72c131915fef98bc500554d289d827f25e"
+    },
+    {
+      "bytes": 4768,
+      "path": "data/datasets/SCN-02/data/incident_history.csv",
+      "sha256": "2237578a0af9cf40e4048b8815cb87ee9f61ab82f278360d91b8a97f03190f60"
+    },
+    {
+      "bytes": 1209,
+      "path": "data/datasets/SCN-02/data/incoterm_rules.csv",
+      "sha256": "34ac44783826a70a80e5328895d53ad90c910e268b98a8f1b3c9369d2d617d8e"
+    },
+    {
+      "bytes": 9493,
+      "path": "data/datasets/SCN-02/data/inventory_policies.csv",
+      "sha256": "16c7eb2447b83d25946b77a471008425d40f4907a7cc3bd168112c0b72129fda"
+    },
+    {
+      "bytes": 12957,
+      "path": "data/datasets/SCN-02/data/material_flow_approvals.csv",
+      "sha256": "fee9530a2ce047f8aef2bf36872f21983ccf760d401aafc4c32368ccd32c8826"
+    },
+    {
+      "bytes": 3333,
+      "path": "data/datasets/SCN-02/data/materials.csv",
+      "sha256": "59ad62cb49dfc4e8d1994ca9f62caf6e6ed0c845a5f80c49a2ff3e9682495857"
+    },
+    {
+      "bytes": 6406,
+      "path": "data/datasets/SCN-02/data/network_nodes.csv",
+      "sha256": "4513fb49283187ed737a183bc0ae8de7018005c20697a086a163ce9c1c57ad61"
+    },
+    {
+      "bytes": 4673,
+      "path": "data/datasets/SCN-02/data/opening_inventory.csv",
+      "sha256": "e5131a2e7742572029afd7b474b9ed088060db78a09e9fca62a6ccb5d718f8fd"
+    },
+    {
+      "bytes": 758,
+      "path": "data/datasets/SCN-02/data/planning_calendar.csv",
+      "sha256": "69a6a6dc71dd06ce1e33925cceab29dd2f12f9d1c333d0af598021548f45c684"
+    },
+    {
+      "bytes": 447,
+      "path": "data/datasets/SCN-02/data/plants.csv",
+      "sha256": "6c6dbc176c666d5071442a8222f516c8e86ae5736d527b86e53b74c21d6dd8f2"
+    },
+    {
+      "bytes": 12141,
+      "path": "data/datasets/SCN-02/data/shipping_lanes.csv",
+      "sha256": "43f0cd368a4bb51ecc5d4926809ec872bec75303151e532e723ced3d3f12ff11"
+    },
+    {
+      "bytes": 14310,
+      "path": "data/datasets/SCN-02/data/source_capacity.csv",
+      "sha256": "8409c4774cf68f03d07f67725999040bcf7ad5902cb7dfe2d134e2d595ee7ced"
+    },
+    {
+      "bytes": 1785,
+      "path": "data/datasets/SCN-02/data/supplier_organisations.csv",
+      "sha256": "94c9b218b8af8a65ae4ba6019d1d99b4d019dc228a88e68bcc4cd005f4603b45"
+    },
+    {
+      "bytes": 166909,
+      "path": "data/datasets/SCN-02/data/supplier_performance_history.csv",
+      "sha256": "db76dd53ff55859c9c8e521118217338aa28465a253b17694e1ca13276fb341d"
+    },
+    {
+      "bytes": 10814,
+      "path": "data/datasets/SCN-02/data/supply_contracts.csv",
+      "sha256": "6eb09c334eb35c3bdb81ca185e6d520912e5cb5cacac674b671012c96c99bb9c"
+    },
+    {
+      "bytes": 13635,
+      "path": "data/datasets/SCN-02/data/terminal_demand.csv",
+      "sha256": "fd5fa94594acb03873f86cec7d6bcb41e475c95b900b19c8a21c963e622d2686"
+    },
+    {
+      "bytes": 43136,
+      "path": "data/datasets/SCN-02/data/transformation_capacity.csv",
+      "sha256": "025f9417b033113162d162cec8ad05632816675aa6889070c1f5fbe484773c2f"
+    },
+    {
+      "bytes": 2353,
+      "path": "data/datasets/SCN-02/data/transformation_inputs.csv",
+      "sha256": "8aec0ae8fb5ac0d33b5d5b6d08376c3433136b160e9a40445cdda43a3560300c"
+    },
+    {
+      "bytes": 3882,
+      "path": "data/datasets/SCN-02/data/transformation_recipes.csv",
+      "sha256": "4e1f1a19a295c2d54f8ed6071e24a2afddc4150d2d2332ed0c57b3358eb8ee40"
+    },
+    {
+      "bytes": 4160,
+      "path": "data/datasets/SCN-02/dataset_manifest.json",
+      "sha256": "f5843cb39bad31867715db6d0932ec2830ba268341a46d59ac6a4bd26901ddce"
+    },
+    {
+      "bytes": 54552,
+      "path": "data/datasets/SCN-03/data/conversion_costs.csv",
+      "sha256": "b864858c1490b8e1b2fa951163296ba1d4d9c690e986aeb261520d21b2e4128e"
+    },
+    {
+      "bytes": 3299,
+      "path": "data/datasets/SCN-03/data/cost_allocation_rules.csv",
+      "sha256": "9fd028bdd68c1413fb15cdb7f3713e2c0fe3dd9c40780073732cb773059fa1c2"
+    },
+    {
+      "bytes": 626,
+      "path": "data/datasets/SCN-03/data/disruption_impacts.csv",
+      "sha256": "c196aa8b1fa0c70dc3552e13e8d57b09aad07aa67416cd57967e69a1383f138e"
+    },
+    {
+      "bytes": 231,
+      "path": "data/datasets/SCN-03/data/disruption_scenarios.csv",
+      "sha256": "cb9da484fa67295165916fab033e439947dd9943477f1d2bcaf8fdfcff11a7ca"
+    },
+    {
+      "bytes": 23248,
+      "path": "data/datasets/SCN-03/data/external_source_prices.csv",
+      "sha256": "0013f384b1528879d2a7fa6467b1730f6b4fe5718dfd83e01f48749d0fa4aa24"
+    },
+    {
+      "bytes": 8818,
+      "path": "data/datasets/SCN-03/data/fx_rates.csv",
+      "sha256": "11d5d34db42bd0e389d729d705dc2deb6ff12db4a67e68d2496f7b47fa9b2860"
+    },
+    {
+      "bytes": 7240,
+      "path": "data/datasets/SCN-03/data/import_duty_rates.csv",
+      "sha256": "5d6b1688f6b1a64d335a2b9f7a14cb72c131915fef98bc500554d289d827f25e"
+    },
+    {
+      "bytes": 4768,
+      "path": "data/datasets/SCN-03/data/incident_history.csv",
+      "sha256": "2237578a0af9cf40e4048b8815cb87ee9f61ab82f278360d91b8a97f03190f60"
+    },
+    {
+      "bytes": 1209,
+      "path": "data/datasets/SCN-03/data/incoterm_rules.csv",
+      "sha256": "34ac44783826a70a80e5328895d53ad90c910e268b98a8f1b3c9369d2d617d8e"
+    },
+    {
+      "bytes": 9493,
+      "path": "data/datasets/SCN-03/data/inventory_policies.csv",
+      "sha256": "16c7eb2447b83d25946b77a471008425d40f4907a7cc3bd168112c0b72129fda"
+    },
+    {
+      "bytes": 12957,
+      "path": "data/datasets/SCN-03/data/material_flow_approvals.csv",
+      "sha256": "fee9530a2ce047f8aef2bf36872f21983ccf760d401aafc4c32368ccd32c8826"
+    },
+    {
+      "bytes": 3333,
+      "path": "data/datasets/SCN-03/data/materials.csv",
+      "sha256": "59ad62cb49dfc4e8d1994ca9f62caf6e6ed0c845a5f80c49a2ff3e9682495857"
+    },
+    {
+      "bytes": 6406,
+      "path": "data/datasets/SCN-03/data/network_nodes.csv",
+      "sha256": "4513fb49283187ed737a183bc0ae8de7018005c20697a086a163ce9c1c57ad61"
+    },
+    {
+      "bytes": 4673,
+      "path": "data/datasets/SCN-03/data/opening_inventory.csv",
+      "sha256": "e5131a2e7742572029afd7b474b9ed088060db78a09e9fca62a6ccb5d718f8fd"
+    },
+    {
+      "bytes": 758,
+      "path": "data/datasets/SCN-03/data/planning_calendar.csv",
+      "sha256": "69a6a6dc71dd06ce1e33925cceab29dd2f12f9d1c333d0af598021548f45c684"
+    },
+    {
+      "bytes": 447,
+      "path": "data/datasets/SCN-03/data/plants.csv",
+      "sha256": "6c6dbc176c666d5071442a8222f516c8e86ae5736d527b86e53b74c21d6dd8f2"
+    },
+    {
+      "bytes": 12141,
+      "path": "data/datasets/SCN-03/data/shipping_lanes.csv",
+      "sha256": "43f0cd368a4bb51ecc5d4926809ec872bec75303151e532e723ced3d3f12ff11"
+    },
+    {
+      "bytes": 14310,
+      "path": "data/datasets/SCN-03/data/source_capacity.csv",
+      "sha256": "8409c4774cf68f03d07f67725999040bcf7ad5902cb7dfe2d134e2d595ee7ced"
+    },
+    {
+      "bytes": 1785,
+      "path": "data/datasets/SCN-03/data/supplier_organisations.csv",
+      "sha256": "94c9b218b8af8a65ae4ba6019d1d99b4d019dc228a88e68bcc4cd005f4603b45"
+    },
+    {
+      "bytes": 166909,
+      "path": "data/datasets/SCN-03/data/supplier_performance_history.csv",
+      "sha256": "db76dd53ff55859c9c8e521118217338aa28465a253b17694e1ca13276fb341d"
+    },
+    {
+      "bytes": 10814,
+      "path": "data/datasets/SCN-03/data/supply_contracts.csv",
+      "sha256": "6eb09c334eb35c3bdb81ca185e6d520912e5cb5cacac674b671012c96c99bb9c"
+    },
+    {
+      "bytes": 13635,
+      "path": "data/datasets/SCN-03/data/terminal_demand.csv",
+      "sha256": "fd5fa94594acb03873f86cec7d6bcb41e475c95b900b19c8a21c963e622d2686"
+    },
+    {
+      "bytes": 43136,
+      "path": "data/datasets/SCN-03/data/transformation_capacity.csv",
+      "sha256": "025f9417b033113162d162cec8ad05632816675aa6889070c1f5fbe484773c2f"
+    },
+    {
+      "bytes": 2353,
+      "path": "data/datasets/SCN-03/data/transformation_inputs.csv",
+      "sha256": "8aec0ae8fb5ac0d33b5d5b6d08376c3433136b160e9a40445cdda43a3560300c"
+    },
+    {
+      "bytes": 3882,
+      "path": "data/datasets/SCN-03/data/transformation_recipes.csv",
+      "sha256": "4e1f1a19a295c2d54f8ed6071e24a2afddc4150d2d2332ed0c57b3358eb8ee40"
+    },
+    {
+      "bytes": 4159,
+      "path": "data/datasets/SCN-03/dataset_manifest.json",
+      "sha256": "4353e9f938ee98273ccdbe4920ca65427eea32b5dacc9a5ebeae721e905fdfc7"
+    },
+    {
+      "bytes": 54552,
+      "path": "data/datasets/SCN-04/data/conversion_costs.csv",
+      "sha256": "b864858c1490b8e1b2fa951163296ba1d4d9c690e986aeb261520d21b2e4128e"
+    },
+    {
+      "bytes": 3299,
+      "path": "data/datasets/SCN-04/data/cost_allocation_rules.csv",
+      "sha256": "9fd028bdd68c1413fb15cdb7f3713e2c0fe3dd9c40780073732cb773059fa1c2"
+    },
+    {
+      "bytes": 1457,
+      "path": "data/datasets/SCN-04/data/disruption_impacts.csv",
+      "sha256": "67095500cc960aafba886b61f78dac6922512ff8d60e638bab6c023df73f5bbe"
+    },
+    {
+      "bytes": 249,
+      "path": "data/datasets/SCN-04/data/disruption_scenarios.csv",
+      "sha256": "10ffdf596352f07ef356c2ddc38dcb00b787707fe6234c3aa1bebd925c0e7b28"
+    },
+    {
+      "bytes": 23248,
+      "path": "data/datasets/SCN-04/data/external_source_prices.csv",
+      "sha256": "0013f384b1528879d2a7fa6467b1730f6b4fe5718dfd83e01f48749d0fa4aa24"
+    },
+    {
+      "bytes": 8818,
+      "path": "data/datasets/SCN-04/data/fx_rates.csv",
+      "sha256": "11d5d34db42bd0e389d729d705dc2deb6ff12db4a67e68d2496f7b47fa9b2860"
+    },
+    {
+      "bytes": 7240,
+      "path": "data/datasets/SCN-04/data/import_duty_rates.csv",
+      "sha256": "5d6b1688f6b1a64d335a2b9f7a14cb72c131915fef98bc500554d289d827f25e"
+    },
+    {
+      "bytes": 4768,
+      "path": "data/datasets/SCN-04/data/incident_history.csv",
+      "sha256": "2237578a0af9cf40e4048b8815cb87ee9f61ab82f278360d91b8a97f03190f60"
+    },
+    {
+      "bytes": 1209,
+      "path": "data/datasets/SCN-04/data/incoterm_rules.csv",
+      "sha256": "34ac44783826a70a80e5328895d53ad90c910e268b98a8f1b3c9369d2d617d8e"
+    },
+    {
+      "bytes": 9493,
+      "path": "data/datasets/SCN-04/data/inventory_policies.csv",
+      "sha256": "16c7eb2447b83d25946b77a471008425d40f4907a7cc3bd168112c0b72129fda"
+    },
+    {
+      "bytes": 12957,
+      "path": "data/datasets/SCN-04/data/material_flow_approvals.csv",
+      "sha256": "fee9530a2ce047f8aef2bf36872f21983ccf760d401aafc4c32368ccd32c8826"
+    },
+    {
+      "bytes": 3333,
+      "path": "data/datasets/SCN-04/data/materials.csv",
+      "sha256": "59ad62cb49dfc4e8d1994ca9f62caf6e6ed0c845a5f80c49a2ff3e9682495857"
+    },
+    {
+      "bytes": 6406,
+      "path": "data/datasets/SCN-04/data/network_nodes.csv",
+      "sha256": "4513fb49283187ed737a183bc0ae8de7018005c20697a086a163ce9c1c57ad61"
+    },
+    {
+      "bytes": 4673,
+      "path": "data/datasets/SCN-04/data/opening_inventory.csv",
+      "sha256": "e5131a2e7742572029afd7b474b9ed088060db78a09e9fca62a6ccb5d718f8fd"
+    },
+    {
+      "bytes": 758,
+      "path": "data/datasets/SCN-04/data/planning_calendar.csv",
+      "sha256": "69a6a6dc71dd06ce1e33925cceab29dd2f12f9d1c333d0af598021548f45c684"
+    },
+    {
+      "bytes": 447,
+      "path": "data/datasets/SCN-04/data/plants.csv",
+      "sha256": "6c6dbc176c666d5071442a8222f516c8e86ae5736d527b86e53b74c21d6dd8f2"
+    },
+    {
+      "bytes": 12141,
+      "path": "data/datasets/SCN-04/data/shipping_lanes.csv",
+      "sha256": "43f0cd368a4bb51ecc5d4926809ec872bec75303151e532e723ced3d3f12ff11"
+    },
+    {
+      "bytes": 14310,
+      "path": "data/datasets/SCN-04/data/source_capacity.csv",
+      "sha256": "8409c4774cf68f03d07f67725999040bcf7ad5902cb7dfe2d134e2d595ee7ced"
+    },
+    {
+      "bytes": 1785,
+      "path": "data/datasets/SCN-04/data/supplier_organisations.csv",
+      "sha256": "94c9b218b8af8a65ae4ba6019d1d99b4d019dc228a88e68bcc4cd005f4603b45"
+    },
+    {
+      "bytes": 166909,
+      "path": "data/datasets/SCN-04/data/supplier_performance_history.csv",
+      "sha256": "db76dd53ff55859c9c8e521118217338aa28465a253b17694e1ca13276fb341d"
+    },
+    {
+      "bytes": 10814,
+      "path": "data/datasets/SCN-04/data/supply_contracts.csv",
+      "sha256": "6eb09c334eb35c3bdb81ca185e6d520912e5cb5cacac674b671012c96c99bb9c"
+    },
+    {
+      "bytes": 13635,
+      "path": "data/datasets/SCN-04/data/terminal_demand.csv",
+      "sha256": "fd5fa94594acb03873f86cec7d6bcb41e475c95b900b19c8a21c963e622d2686"
+    },
+    {
+      "bytes": 43136,
+      "path": "data/datasets/SCN-04/data/transformation_capacity.csv",
+      "sha256": "025f9417b033113162d162cec8ad05632816675aa6889070c1f5fbe484773c2f"
+    },
+    {
+      "bytes": 2353,
+      "path": "data/datasets/SCN-04/data/transformation_inputs.csv",
+      "sha256": "8aec0ae8fb5ac0d33b5d5b6d08376c3433136b160e9a40445cdda43a3560300c"
+    },
+    {
+      "bytes": 3882,
+      "path": "data/datasets/SCN-04/data/transformation_recipes.csv",
+      "sha256": "4e1f1a19a295c2d54f8ed6071e24a2afddc4150d2d2332ed0c57b3358eb8ee40"
+    },
+    {
+      "bytes": 4160,
+      "path": "data/datasets/SCN-04/dataset_manifest.json",
+      "sha256": "064db9d59576013b60ab8b24b07692668dc4c668e7bee99e1fb8c2435e5730f1"
+    },
+    {
+      "bytes": 54552,
+      "path": "data/datasets/SCN-05/data/conversion_costs.csv",
+      "sha256": "b864858c1490b8e1b2fa951163296ba1d4d9c690e986aeb261520d21b2e4128e"
+    },
+    {
+      "bytes": 3299,
+      "path": "data/datasets/SCN-05/data/cost_allocation_rules.csv",
+      "sha256": "9fd028bdd68c1413fb15cdb7f3713e2c0fe3dd9c40780073732cb773059fa1c2"
+    },
+    {
+      "bytes": 4293,
+      "path": "data/datasets/SCN-05/data/disruption_impacts.csv",
+      "sha256": "f770905f7d88d0c439a280e50c718126bfa1c5f47d6dbc1da5f52e2b052da899"
+    },
+    {
+      "bytes": 285,
+      "path": "data/datasets/SCN-05/data/disruption_scenarios.csv",
+      "sha256": "745542ecbd6e6efe8c5d82eb167ec7c185acd2d9a11ee4135d28c126419a2da2"
+    },
+    {
+      "bytes": 23248,
+      "path": "data/datasets/SCN-05/data/external_source_prices.csv",
+      "sha256": "0013f384b1528879d2a7fa6467b1730f6b4fe5718dfd83e01f48749d0fa4aa24"
+    },
+    {
+      "bytes": 8818,
+      "path": "data/datasets/SCN-05/data/fx_rates.csv",
+      "sha256": "11d5d34db42bd0e389d729d705dc2deb6ff12db4a67e68d2496f7b47fa9b2860"
+    },
+    {
+      "bytes": 7240,
+      "path": "data/datasets/SCN-05/data/import_duty_rates.csv",
+      "sha256": "5d6b1688f6b1a64d335a2b9f7a14cb72c131915fef98bc500554d289d827f25e"
+    },
+    {
+      "bytes": 4768,
+      "path": "data/datasets/SCN-05/data/incident_history.csv",
+      "sha256": "2237578a0af9cf40e4048b8815cb87ee9f61ab82f278360d91b8a97f03190f60"
+    },
+    {
+      "bytes": 1209,
+      "path": "data/datasets/SCN-05/data/incoterm_rules.csv",
+      "sha256": "34ac44783826a70a80e5328895d53ad90c910e268b98a8f1b3c9369d2d617d8e"
+    },
+    {
+      "bytes": 9493,
+      "path": "data/datasets/SCN-05/data/inventory_policies.csv",
+      "sha256": "16c7eb2447b83d25946b77a471008425d40f4907a7cc3bd168112c0b72129fda"
+    },
+    {
+      "bytes": 12957,
+      "path": "data/datasets/SCN-05/data/material_flow_approvals.csv",
+      "sha256": "fee9530a2ce047f8aef2bf36872f21983ccf760d401aafc4c32368ccd32c8826"
+    },
+    {
+      "bytes": 3333,
+      "path": "data/datasets/SCN-05/data/materials.csv",
+      "sha256": "59ad62cb49dfc4e8d1994ca9f62caf6e6ed0c845a5f80c49a2ff3e9682495857"
+    },
+    {
+      "bytes": 6406,
+      "path": "data/datasets/SCN-05/data/network_nodes.csv",
+      "sha256": "4513fb49283187ed737a183bc0ae8de7018005c20697a086a163ce9c1c57ad61"
+    },
+    {
+      "bytes": 4673,
+      "path": "data/datasets/SCN-05/data/opening_inventory.csv",
+      "sha256": "e5131a2e7742572029afd7b474b9ed088060db78a09e9fca62a6ccb5d718f8fd"
+    },
+    {
+      "bytes": 758,
+      "path": "data/datasets/SCN-05/data/planning_calendar.csv",
+      "sha256": "69a6a6dc71dd06ce1e33925cceab29dd2f12f9d1c333d0af598021548f45c684"
+    },
+    {
+      "bytes": 447,
+      "path": "data/datasets/SCN-05/data/plants.csv",
+      "sha256": "6c6dbc176c666d5071442a8222f516c8e86ae5736d527b86e53b74c21d6dd8f2"
+    },
+    {
+      "bytes": 12141,
+      "path": "data/datasets/SCN-05/data/shipping_lanes.csv",
+      "sha256": "43f0cd368a4bb51ecc5d4926809ec872bec75303151e532e723ced3d3f12ff11"
+    },
+    {
+      "bytes": 14310,
+      "path": "data/datasets/SCN-05/data/source_capacity.csv",
+      "sha256": "8409c4774cf68f03d07f67725999040bcf7ad5902cb7dfe2d134e2d595ee7ced"
+    },
+    {
+      "bytes": 1785,
+      "path": "data/datasets/SCN-05/data/supplier_organisations.csv",
+      "sha256": "94c9b218b8af8a65ae4ba6019d1d99b4d019dc228a88e68bcc4cd005f4603b45"
+    },
+    {
+      "bytes": 166909,
+      "path": "data/datasets/SCN-05/data/supplier_performance_history.csv",
+      "sha256": "db76dd53ff55859c9c8e521118217338aa28465a253b17694e1ca13276fb341d"
+    },
+    {
+      "bytes": 10814,
+      "path": "data/datasets/SCN-05/data/supply_contracts.csv",
+      "sha256": "6eb09c334eb35c3bdb81ca185e6d520912e5cb5cacac674b671012c96c99bb9c"
+    },
+    {
+      "bytes": 13635,
+      "path": "data/datasets/SCN-05/data/terminal_demand.csv",
+      "sha256": "fd5fa94594acb03873f86cec7d6bcb41e475c95b900b19c8a21c963e622d2686"
+    },
+    {
+      "bytes": 43136,
+      "path": "data/datasets/SCN-05/data/transformation_capacity.csv",
+      "sha256": "025f9417b033113162d162cec8ad05632816675aa6889070c1f5fbe484773c2f"
+    },
+    {
+      "bytes": 2353,
+      "path": "data/datasets/SCN-05/data/transformation_inputs.csv",
+      "sha256": "8aec0ae8fb5ac0d33b5d5b6d08376c3433136b160e9a40445cdda43a3560300c"
+    },
+    {
+      "bytes": 3882,
+      "path": "data/datasets/SCN-05/data/transformation_recipes.csv",
+      "sha256": "4e1f1a19a295c2d54f8ed6071e24a2afddc4150d2d2332ed0c57b3358eb8ee40"
+    },
+    {
+      "bytes": 4160,
+      "path": "data/datasets/SCN-05/dataset_manifest.json",
+      "sha256": "e76900a32490f94bb5a53f0fd03b98d8f4e4580417f3e3287cc1f318e6d5eaeb"
+    },
+    {
+      "bytes": 8065,
+      "path": "data/miniature_fixture/expected_reconciliation/fixture_control_totals.csv",
+      "sha256": "9cbbaecdc5cdb390ba80a83530e689cee406d63362c994204f1e381733844123"
+    },
+    {
+      "bytes": 8065,
+      "path": "data/miniature_fixture/fixture_control_totals.csv",
+      "sha256": "9cbbaecdc5cdb390ba80a83530e689cee406d63362c994204f1e381733844123"
+    },
+    {
+      "bytes": 948,
+      "path": "data/miniature_fixture/fixture_manifest.json",
+      "sha256": "da2707a97dd667f1c711ce3385cfa26340cd0df2f37884f4137cd3ff537b0bea"
+    },
+    {
+      "bytes": 2457,
+      "path": "data/miniature_fixture/inputs/conversion_costs.csv",
+      "sha256": "d943b58ade315119b9f47d42be6aaefdbc76b222a1158fa330422a0a3425cc8d"
+    },
+    {
+      "bytes": 1074,
+      "path": "data/miniature_fixture/inputs/cost_allocation_rules.csv",
+      "sha256": "5868539e671d95db3af2680b1e57eea6dbe208196f8579f68030cd8e064a57ee"
+    },
+    {
+      "bytes": 544,
+      "path": "data/miniature_fixture/inputs/disruption_impacts.csv",
+      "sha256": "67638b26d41c030f6dbf0aa8ba2d613419e65250600526e0cb84ebe58cbebaf7"
+    },
+    {
+      "bytes": 1033,
+      "path": "data/miniature_fixture/inputs/disruption_scenarios.csv",
+      "sha256": "fc3248f4f75e7d978c1d1f64e686a5e2a64c84cd464206716d175f8dcf3ce4af"
+    },
+    {
+      "bytes": 1651,
+      "path": "data/miniature_fixture/inputs/external_source_prices.csv",
+      "sha256": "25518eda4457760f4f10d7e63809cfa02a4f27d28a7279ef1d7f27ed1185245e"
+    },
+    {
+      "bytes": 597,
+      "path": "data/miniature_fixture/inputs/fx_rates.csv",
+      "sha256": "a8cbf7e19cc20fd9a66670594096fe4ff1938bd411fcaea64e171a96e0efd183"
+    },
+    {
+      "bytes": 633,
+      "path": "data/miniature_fixture/inputs/import_duty_rates.csv",
+      "sha256": "153731ad8abd6bb05409642ca2caa4e31df16255839b6f3b1e54659f6dae0bd8"
+    },
+    {
+      "bytes": 611,
+      "path": "data/miniature_fixture/inputs/incident_history.csv",
+      "sha256": "58ea3d5e76f9530d4ee0007ae6c97b6f85dab7d92f5844f57514ec5e118f622f"
+    },
+    {
+      "bytes": 1371,
+      "path": "data/miniature_fixture/inputs/incoterm_rules.csv",
+      "sha256": "c569f3a1139922e001d5125f7dc345505b27ff10c1408b26d418a8f42d64eea9"
+    },
+    {
+      "bytes": 1431,
+      "path": "data/miniature_fixture/inputs/inventory_policies.csv",
+      "sha256": "09f97b7d59ed90468e69362e0d6028e8be00bf1dcf61f73c4261a90e0981aa29"
+    },
+    {
+      "bytes": 1100,
+      "path": "data/miniature_fixture/inputs/material_flow_approvals.csv",
+      "sha256": "85462ee60acc55345c3e3821d5f54f297425f4ddd21f3c9523a2c68aeca45a03"
+    },
+    {
+      "bytes": 595,
+      "path": "data/miniature_fixture/inputs/materials.csv",
+      "sha256": "101ad4960ecf5cc2a265ff2244c790b0b07b87876472923e260affc09a763f91"
+    },
+    {
+      "bytes": 1971,
+      "path": "data/miniature_fixture/inputs/network_nodes.csv",
+      "sha256": "749b85df8c2aa071d8c47a9078b0eedcbbf4b54acec7cb03a61adba0e34c91d9"
+    },
+    {
+      "bytes": 300,
+      "path": "data/miniature_fixture/inputs/opening_inventory.csv",
+      "sha256": "d5a85050f78a6cb3e8b31134c8ac5f599c739a3d329a31f99ac678df921efe94"
+    },
+    {
+      "bytes": 395,
+      "path": "data/miniature_fixture/inputs/planning_calendar.csv",
+      "sha256": "3ec0f0293eed87260742de745c5648d5a9753840d9a014eaaea42ccda27f13f1"
+    },
+    {
+      "bytes": 345,
+      "path": "data/miniature_fixture/inputs/plants.csv",
+      "sha256": "b85a1faf8cc07104137057487c7f981cab89ac99c18e37748d86012310d75a57"
+    },
+    {
+      "bytes": 1579,
+      "path": "data/miniature_fixture/inputs/shipping_lanes.csv",
+      "sha256": "c49e0f56c027d308f252baae8f6a3134fa78c0941f047bdc944aa5f63dd22bc3"
+    },
+    {
+      "bytes": 788,
+      "path": "data/miniature_fixture/inputs/source_capacity.csv",
+      "sha256": "67b195450fc3b6dcf694f018f8a59feb353ad3040d5c82b2cb154ee302dcde6e"
+    },
+    {
+      "bytes": 630,
+      "path": "data/miniature_fixture/inputs/supplier_organisations.csv",
+      "sha256": "3f8e02f9f95cf87bed993720d44d141434ec26e665031c9a534df050b51f6a73"
+    },
+    {
+      "bytes": 2322,
+      "path": "data/miniature_fixture/inputs/supplier_performance_history.csv",
+      "sha256": "0aa031f005f3fb03f0eb49ac159a287fa59c283c4f97c2108e151a29cc8a26b4"
+    },
+    {
+      "bytes": 1184,
+      "path": "data/miniature_fixture/inputs/supply_contracts.csv",
+      "sha256": "b8b5cbc9dc50909d016bae14b02357479b913a741fc1d3c02e25e6f4a2254d6f"
+    },
+    {
+      "bytes": 752,
+      "path": "data/miniature_fixture/inputs/terminal_demand.csv",
+      "sha256": "828e9edc2a57ccee35d27f330190b3ff450ae1da8c51790c2d342678b4b9fd6c"
+    },
+    {
+      "bytes": 1656,
+      "path": "data/miniature_fixture/inputs/transformation_capacity.csv",
+      "sha256": "7cb2f5d902c0f0b1fd52657a11e55c67227f78d11d4fac73562e7e79986c2026"
+    },
+    {
+      "bytes": 362,
+      "path": "data/miniature_fixture/inputs/transformation_inputs.csv",
+      "sha256": "00a3c06770295a4bb6cb1c8f080baae231b6738fd043cc12a87fe6d144c4ded7"
+    },
+    {
+      "bytes": 637,
+      "path": "data/miniature_fixture/inputs/transformation_recipes.csv",
+      "sha256": "3e91fab72c8e9f584d48c5d0f06191c617e0138b0862d01e058b0352cd9fd6b5"
+    },
+    {
+      "bytes": 1922,
+      "path": "reference/base_benchmark/BENCHMARK_NOTES.md",
+      "sha256": "4927b0a969f6e3f68a223350fe77765e133137526e56c178e36ad07ca17819b9"
+    },
+    {
+      "bytes": 3904,
+      "path": "reference/base_benchmark/benchmark_contract.json",
+      "sha256": "07eb40812064e12dfd4f9da13b417bcd88e6b92d1d76f9fa5dcceb3940517381"
+    },
+    {
+      "bytes": 712,
+      "path": "reference/base_benchmark/benchmark_manifest.json",
+      "sha256": "b25aca934c5aa9e07dc404bec90b00fe238e53de0df26acd96b7af673ca19548"
+    },
+    {
+      "bytes": 2807422,
+      "path": "reference/base_benchmark/reference_solution.json",
+      "sha256": "dec909deee33d149d13a62356e41e887f222d972ede517d9471f58798d1ffe31"
+    },
+    {
+      "bytes": 13589,
+      "path": "reference/miniature_fixture/ACCOUNTING_WALKTHROUGH.md",
+      "sha256": "73b74eed399945d81af77a2451f991afe3604cdec4bc9d20f7ff629352c28628"
+    },
+    {
+      "bytes": 1485,
+      "path": "schemas/application_evidence/dataset_change_set.schema.json",
+      "sha256": "9e9cd0a57cf9660eba6d6539a1324b5e856a5fe13352305d28d0eb457006b622"
+    },
+    {
+      "bytes": 2051,
+      "path": "schemas/application_evidence/master_record_versions.schema.json",
+      "sha256": "83afb34541061681aaa7db41b13e915d0a1df5d76e1938d9e34b1e84c7bff8f8"
+    },
+    {
+      "bytes": 1466,
+      "path": "schemas/application_evidence/published_dataset_version.schema.json",
+      "sha256": "13e3fb931105e3030e7348f1b00513f4ced5a4a0d5a534713cca100da899de22"
+    },
+    {
+      "bytes": 889,
+      "path": "schemas/miniature_fixture/fixture_control_totals.schema.json",
+      "sha256": "c9502f77883fa3d4dcd30c5570b96e5b44727cce10ec1b453d707ae0059ae45e"
+    },
+    {
+      "bytes": 905,
+      "path": "schemas/miniature_fixture/fixture_manifest.schema.json",
+      "sha256": "16ed5a986727eb5aca6643c2597fb116d0db3bcec21ecda7283facbad5910235"
+    },
+    {
+      "bytes": 2275,
+      "path": "schemas/raw_data/conversion_costs.schema.json",
+      "sha256": "5becb1483b3b9ed26d0f3d89ad56af4179759d7e8a315b702897deebbde6819e"
+    },
+    {
+      "bytes": 2725,
+      "path": "schemas/raw_data/cost_allocation_rules.schema.json",
+      "sha256": "923942a365cfecd023d9feefc9c575b4612a84e0f38d82b7bc9b3d54c8e46cc7"
+    },
+    {
+      "bytes": 4402,
+      "path": "schemas/raw_data/disruption_impacts.schema.json",
+      "sha256": "a9790f5940c0ca5511008b7b985a8c0298e54e1ef089aeaa5fd251de11187df0"
+    },
+    {
+      "bytes": 1901,
+      "path": "schemas/raw_data/disruption_scenarios.schema.json",
+      "sha256": "f52ffe54a13c64281ca2f9be6919215a8d639e53139fac1bc92caeae4181c2b8"
+    },
+    {
+      "bytes": 1570,
+      "path": "schemas/raw_data/external_source_prices.schema.json",
+      "sha256": "c1753e5e35c76ecb9948a4a61787ed59d51ddd9456ae94abc7eeeb45497966f8"
+    },
+    {
+      "bytes": 1193,
+      "path": "schemas/raw_data/fx_rates.schema.json",
+      "sha256": "1e3fb94adb3fb2f528f768af4df49bc5ec080d3185b27453b4093e32d14d8f45"
+    },
+    {
+      "bytes": 1794,
+      "path": "schemas/raw_data/import_duty_rates.schema.json",
+      "sha256": "370d9f43e595cbe63acf70577bb8ccc8a527a8b468fec9ee050fda3ef571626d"
+    },
+    {
+      "bytes": 2648,
+      "path": "schemas/raw_data/incident_history.schema.json",
+      "sha256": "55fc1e1897299efc676f26bafc480c5da10745ff57368cf9ce9b03938395399e"
+    },
+    {
+      "bytes": 1976,
+      "path": "schemas/raw_data/incoterm_rules.schema.json",
+      "sha256": "cc6229e65eeca326558d42baa505487e61ce92e9150c9f6f504d5665a7153815"
+    },
+    {
+      "bytes": 2084,
+      "path": "schemas/raw_data/inventory_policies.schema.json",
+      "sha256": "00ce32fa3d9a99833ee396acd62371150b63b5d3644a112500fdbff7a8c45bbb"
+    },
+    {
+      "bytes": 2242,
+      "path": "schemas/raw_data/material_flow_approvals.schema.json",
+      "sha256": "96c0f236b73a4e3cb94cbd594834848b0dcbfdfe14a4a3fb513f1fc6b459b64d"
+    },
+    {
+      "bytes": 2503,
+      "path": "schemas/raw_data/materials.schema.json",
+      "sha256": "5a13c89c88577564feb4469da887273e3ef72f7d6fbc977d37696fdf038de7a1"
+    },
+    {
+      "bytes": 3218,
+      "path": "schemas/raw_data/network_nodes.schema.json",
+      "sha256": "5e90f761807143491f3fba643d43b498704c09e5febb65c6384da8ed9fbcffd8"
+    },
+    {
+      "bytes": 1868,
+      "path": "schemas/raw_data/opening_inventory.schema.json",
+      "sha256": "7a14df564d0f7e428c669b1650583ec41985d0060da95d6962b053a3e9cb8715"
+    },
+    {
+      "bytes": 1394,
+      "path": "schemas/raw_data/planning_calendar.schema.json",
+      "sha256": "bde8d055ee9ceb04fd18bd1ff65924c4b64b3dd730ffa071fe2031ac2df9ab03"
+    },
+    {
+      "bytes": 1442,
+      "path": "schemas/raw_data/plants.schema.json",
+      "sha256": "c5b7c04ab41b79aaae3b6a1d06e0ad74cd254a0ff48abd462e882b79ec35c04f"
+    },
+    {
+      "bytes": 2943,
+      "path": "schemas/raw_data/shipping_lanes.schema.json",
+      "sha256": "f6fb94b580b149da5d219ec6925835d927bcad2dfbff066e8e9dcb8f8244be6a"
+    },
+    {
+      "bytes": 1732,
+      "path": "schemas/raw_data/source_capacity.schema.json",
+      "sha256": "1f237d6630295fb7f5e7e808b686a8b227091c6fa890cf9904cf9f3ec194c55d"
+    },
+    {
+      "bytes": 2062,
+      "path": "schemas/raw_data/supplier_organisations.schema.json",
+      "sha256": "ae670cdae25bc4b0fc5984675f42fd95d8da6835e9c75589de6f78d567555608"
+    },
+    {
+      "bytes": 2309,
+      "path": "schemas/raw_data/supplier_performance_history.schema.json",
+      "sha256": "ce99fdf086fed8b07d0c89f7cd8d43ee7f4f856d7b15cab9bb0bd01a9f6664a0"
+    },
+    {
+      "bytes": 2594,
+      "path": "schemas/raw_data/supply_contracts.schema.json",
+      "sha256": "679590d6fbdc876bdf3a14c5e2672ab52984dc5ceab51749f38aa0a4d97595c6"
+    },
+    {
+      "bytes": 1656,
+      "path": "schemas/raw_data/terminal_demand.schema.json",
+      "sha256": "0d6ba7a1dbfe07dfd8cf5e7a2db370905dfbc84ffdd0266426594834732ab37f"
+    },
+    {
+      "bytes": 2283,
+      "path": "schemas/raw_data/transformation_capacity.schema.json",
+      "sha256": "fa4434ea58f69cbf198414c95648b51a17f985a09859f96638b380e4328c4326"
+    },
+    {
+      "bytes": 1257,
+      "path": "schemas/raw_data/transformation_inputs.schema.json",
+      "sha256": "787dac236c82553256edbb0c4c964058a33d9d8867a6f33a2d80886b894a7c4b"
+    },
+    {
+      "bytes": 2289,
+      "path": "schemas/raw_data/transformation_recipes.schema.json",
+      "sha256": "46d545a0c5c86ece7bb37b470bcc478ec68beeada34bdcdbeb155e1e08679d56"
+    },
+    {
+      "bytes": 1641,
+      "path": "schemas/required_outputs/base_benchmark_reproduction.schema.json",
+      "sha256": "a1c8f99f860892b93efd89175a971460d850550bfcf944abd05a874a49861823"
+    },
+    {
+      "bytes": 1509,
+      "path": "schemas/required_outputs/configuration_comparison.schema.json",
+      "sha256": "06a4e1e3ea2342f5a375ec41241fb5235655ca5f24f7a5c7813115f32d9c875f"
+    },
+    {
+      "bytes": 1588,
+      "path": "schemas/required_outputs/constraint_report.schema.json",
+      "sha256": "5d61c1d375bc200504da56888a7498bc02c0e6c39b379e5c586514b9dbf214f9"
+    },
+    {
+      "bytes": 1538,
+      "path": "schemas/required_outputs/cost_component_ledger.schema.json",
+      "sha256": "5fc5ee5606497154e157ec18e1548b609e9d85d521ab95c645c1c36d264933dc"
+    },
+    {
+      "bytes": 1395,
+      "path": "schemas/required_outputs/cost_lineage.schema.json",
+      "sha256": "649326ec0a1fad4484d093c762eee361be128d7be0fe22e14b28acb24e56b3e4"
+    },
+    {
+      "bytes": 1486,
+      "path": "schemas/required_outputs/dataset_comparison.schema.json",
+      "sha256": "2a4d2282f1b50544c22937b6c1ffed45fae9d2349731e5fac74d888fff089922"
+    },
+    {
+      "bytes": 1307,
+      "path": "schemas/required_outputs/demand_service.schema.json",
+      "sha256": "ccd85a15992de6db68ee4bdc5b90238929fd4df107bd58e9c036586819b52f72"
+    },
+    {
+      "bytes": 2349,
+      "path": "schemas/required_outputs/inventory_cost_rollforward.schema.json",
+      "sha256": "4a23f8fa8222e31427789fe7f81004a0222a0847696699731c9960a08519342b"
+    },
+    {
+      "bytes": 1998,
+      "path": "schemas/required_outputs/metrics.schema.json",
+      "sha256": "72f0bfd3e432b1b310dd4af0a73cf053cf447fb9b0d3343180fcad7475a979ae"
+    },
+    {
+      "bytes": 1456,
+      "path": "schemas/required_outputs/orders.schema.json",
+      "sha256": "c219f99083b084894dd9aa5c644a059c7e3cd5015b6942998beb590082cc0ebd"
+    },
+    {
+      "bytes": 1940,
+      "path": "schemas/required_outputs/production.schema.json",
+      "sha256": "eb46733b74da4314bb58481015198559cdfd6cd01a7554af037703ec89b8bb68"
+    },
+    {
+      "bytes": 1583,
+      "path": "schemas/required_outputs/reconciliation_summary.schema.json",
+      "sha256": "0dce56b1e6e19caf0df6448a7ddf2b80b3b230a9e1e65e0985042b81a62eea79"
+    },
+    {
+      "bytes": 5337,
+      "path": "schemas/required_outputs/run_metadata.schema.json",
+      "sha256": "9e0c670f398364ae5e1492a97b358f276693c5c37066252be05f5767ebbd6c17"
+    },
+    {
+      "bytes": 1827,
+      "path": "schemas/required_outputs/shipments.schema.json",
+      "sha256": "f63278d3ae7000f9868aa1c62dfe4e4cc1a4a197f79714098520f400219a3456"
+    }
+  ],
+  "release_id": "CAP-001-PROFESSIONAL-RELEASE",
+  "release_version": "0.3.0",
+  "rubric_version": "1.1.0",
+  "schema_version": "0.4.0"
+}

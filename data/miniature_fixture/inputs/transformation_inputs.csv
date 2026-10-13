@@ -1,0 +1,10 @@
+recipe_id,input_material_id,quantity_per_output,scrap_recovery_flag,input_sequence
+RCP-00001,MAT-0001,1.0,false,1
+RCP-00002,MAT-0001,1.0,false,1
+RCP-00003,MAT-0002,1.0,false,1
+RCP-00004,MAT-0002,1.0,false,1
+RCP-00005,MAT-0002,1.0,false,1
+RCP-00006,MAT-0003,1.0,false,1
+RCP-00006,MAT-0004,2.0,false,2
+RCP-00007,MAT-0003,1.0,false,1
+RCP-00007,MAT-0004,2.0,false,2

@@ -1,0 +1,6 @@
+material_id,material_name,material_stage,material_family,uom,criticality_class,terminal_material_flag,external_price_eligible_flag,poolable_flag,shelf_life_weeks,active_flag
+MAT-0001,Electrolytic copper cathode,BOUNDARY_RAW,METALS,KG,HIGH,false,true,true,,true
+MAT-0002,Silicon wafer blank,BOUNDARY_RAW,ELECTRONICS,EA,CRITICAL,false,true,true,,true
+MAT-0003,Processed busbar stock,PROCESSED,METALS,KG,MEDIUM,false,false,true,,true
+MAT-0004,Screened power die,SUBASSEMBLY,ELECTRONICS,EA,HIGH,false,false,true,,true
+MAT-0005,Motor-control module,TERMINAL,MODULES,EA,CRITICAL,true,false,true,,true

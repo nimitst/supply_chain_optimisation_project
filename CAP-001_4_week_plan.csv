@@ -1,0 +1,49 @@
+Task,Week,Day,Date,Workstream,Priority,Status,Milestone,Notes
+"Read CAPSTONE_BRIEF, TASK_REQUIREMENTS, APPLICATION_AND_EVIDENCE_GUIDE and ASSESSMENT_RUBRIC",Week 1 - Planning,Day 1,2026-10-05,Docs,Must,Not started,No,Note every requirement ID (CAP-F/M/D/N/V)
+Send clarification questions to project lead,Week 1 - Planning,Day 1,2026-10-05,Admin,Must,Not started,No,"Missing policy config v0.3.6, tooling/ folder, solver runtime limit, submission format, deadline, defence format"
+Set up repo and Python environment with locked dependencies,Week 1 - Planning,Day 1,2026-10-05,Engineering,Must,Not started,No,Do this as soon as repo access arrives
+Deep read DATA_DICTIONARY and COST_POLICY; map the 25 tables and their relationships,Week 1 - Planning,Day 2,2026-10-06,Data,Must,Not started,No,Draw an entity-relationship sketch
+Work through ACCOUNTING_WALKTHROUGH by hand in a spreadsheet,Week 1 - Planning,Day 2,2026-10-06,Model,Must,Not started,No,Recreate the NODE-0001 to NODE-0011 value path
+Learning: MO-book chapters 1-2 and a beginner Pyomo video,Week 1 - Planning,Day 3,2026-10-07,Learning,Should,Not started,No,mobook.github.io/MO-book
+Learning: Notre Dame pooling and blending notebook,Week 1 - Planning,Day 3,2026-10-07,Learning,Should,Not started,No,Same bilinear structure as the value pools
+Technical check: install and run Pyomo with HiGHS and IPOPT on a toy model,Week 1 - Planning,Day 3,2026-10-07,Model,Must,Not started,No,Confirm solvers work on your machine before relying on them
+"Write the formulation on paper: sets, variables, constraints and 3-stage objective",Week 1 - Planning,Day 4,2026-10-08,Model,Must,Not started,No,Becomes the formulation document later
+Build a requirements checklist mapping each requirement ID to a feature and its evidence,Week 1 - Planning,Day 4,2026-10-08,Docs,Must,Not started,No,Use it as the final submission checklist
+"Architecture design: stack, versioned-record DB schema and run pipeline",Week 1 - Planning,Day 5,2026-10-09,Engineering,Must,Not started,No,FastAPI + SQLite + HTMX + Cytoscape.js + Pyomo
+Sketch simple wireframes for each user journey,Week 1 - Planning,Day 5,2026-10-09,UI,Should,Not started,No,"Data, Incoterm, graph, config, solve/results"
+Choose 2 stress scenarios and the resilience measure to test,Week 1 - Planning,Day 5,2026-10-09,Analysis,Must,Not started,No,Suggested: SCN-01 and SCN-03
+Plan agreed and ready to build,Week 1 - Planning,Day 5,2026-10-09,Admin,Must,Not started,Yes,
+CSV loader for all 25 tables with schema validation,Week 2 - Model,Day 6,2026-10-12,Model,Must,Not started,No,
+"Physical MILP on the fixture: flows, lead times, capacity, inventory, recipes",Week 2 - Model,Day 6,2026-10-12,Model,Must,Not started,No,
+"Value pools, receipt and transformation valuation, Incoterm logic, markup, IPOPT step",Week 2 - Model,Day 7,2026-10-13,Model,Must,Not started,No,
+Fixture control totals match,Week 2 - Model,Day 7,2026-10-13,Model,Must,Not started,Yes,If this fails stop and fix it before moving on
+Independent validator that recomputes balances and values from inputs and outputs,Week 2 - Model,Day 8,2026-10-14,Validation,Must,Not started,No,Must be separate code from the model
+"Pytest cases against fixture totals, plus deliberately broken cases",Week 2 - Model,Day 8,2026-10-14,Validation,Must,Not started,No,"Use the ""nine ways this goes wrong"" list"
+"Scale up to BASE: minimum order quantities, setups, activation, surge, FX, duty",Week 2 - Model,Day 9,2026-10-15,Model,Must,Not started,No,
+Lexicographic objective: shortage then value then tie-break,Week 2 - Model,Day 9,2026-10-15,Model,Must,Not started,No,
+Tune BASE until shortage = 0 and Stage 2 <= 4511044.88,Week 2 - Model,Day 10,2026-10-16,Model,Must,Not started,No,If short: accept a time-limited result and label it honestly
+Write the 11 per-run output files and run the validator on BASE,Week 2 - Model,Day 10,2026-10-16,Validation,Must,Not started,No,Match schemas/required_outputs
+BASE benchmark passed,Week 2 - Model,Day 10,2026-10-16,Model,Must,Not started,Yes,
+"Import packages with hashes; versioned master records (version, effective dates, author, reason)",Week 3 - Backend,Day 11,2026-10-19,Backend,Must,Not started,No,
+Reject stale and conflicting writes; tests for record history,Week 3 - Backend,Day 11,2026-10-19,Backend,Must,Not started,No,
+Draft to publish: immutable dataset version with content hash; withdraw; export and restore,Week 3 - Backend,Day 12,2026-10-20,Backend,Must,Not started,No,Publishing must be atomic
+"Versioned policy configs: shortage weights, resilience lever, preference parameter",Week 3 - Backend,Day 13,2026-10-21,Backend,Must,Not started,No,
+Roles and authority checks; exceptions recorded with approver and reason,Week 3 - Backend,Day 13,2026-10-21,Backend,Must,Not started,No,Show an unauthorised exception being rejected
+"Background solve jobs pinned to dataset and config versions; run states including stale",Week 3 - Backend,Day 14,2026-10-22,Backend,Must,Not started,No,
+Solve the 2 chosen stress scenarios,Week 3 - Backend,Day 14,2026-10-22,Analysis,Must,Not started,No,
+Solve launched from the app against a published dataset,Week 3 - Backend,Day 14,2026-10-22,Backend,Must,Not started,Yes,
+"UI: dataset list, identity and validation, record history, draft editor, publish",Week 3 - Backend,Day 15,2026-10-23,UI,Must,Not started,No,
+"UI: supply graph with search, upstream/downstream, entity facts, solved-flow highlight",Week 4 - App & evidence,Day 16,2026-10-26,UI,Must,Not started,No,Basic layout is fine
+"UI: Incoterm screens: list, history, create, deactivate, affected contracts",Week 4 - App & evidence,Day 16,2026-10-26,UI,Must,Not started,No,
+"UI: run tracking, results tables, BASE vs reference, dataset and config comparisons",Week 4 - App & evidence,Day 17,2026-10-27,UI,Must,Not started,No,
+Decision summary page,Week 4 - App & evidence,Day 17,2026-10-27,UI,Should,Not started,No,A templated page is enough
+"Author, publish and solve your own changed dataset in the app",Week 4 - App & evidence,Day 17,2026-10-27,Analysis,Must,Not started,No,
+"Non-functional checks: logs with run IDs, accessibility and keyboard, response times, a recovered failure",Week 4 - App & evidence,Day 18,2026-10-28,Engineering,Must,Not started,No,
+Record screen demos of each user journey,Week 4 - App & evidence,Day 18,2026-10-28,Docs,Must,Not started,No,
+"Write-ups: README, formulation, method and validation report, limitations",Week 4 - App & evidence,Day 19,2026-10-29,Docs,Must,Not started,No,
+"Write-ups: resilience recommendation, production readiness, AI-use disclosure",Week 4 - App & evidence,Day 19,2026-10-29,Docs,Must,Not started,No,
+Client presentation (10-12 slides),Week 4 - App & evidence,Day 20,2026-10-30,Docs,Must,Not started,No,
+Clean-install test and final submission,Week 4 - App & evidence,Day 20,2026-10-30,Admin,Must,Not started,Yes,
+Polished supply-graph layout,Backlog,,,UI,Could,Not started,No,First thing to cut
+Third stress scenario,Backlog,,,Analysis,Could,Not started,No,
+Stored-result caching for expensive runs,Backlog,,,Backend,Could,Not started,No,

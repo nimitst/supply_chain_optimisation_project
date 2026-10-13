@@ -1,0 +1,7 @@
+scenario_id,scenario_name,scenario_category,severity,description,recommended_run_mode,active_flag
+BASE,Normal planning conditions,BASE,NORMAL,"Normal capacities, costs, transit, recipes, approvals and terminal demand.",BOTH,true
+SCN-01,Semiconductor boundary-source outage,SOURCE,HIGH,Borealis crystal works operates at reduced capacity for several periods before recovering.,STRESS_ONLY,false
+SCN-02,Cross-channel logistics disruption,LOGISTICS,HIGH,Sea-lane transit and freight from the GB boundary source are disrupted for several periods.,STRESS_ONLY,false
+SCN-03,Tier 2 node disruption,NODE,HIGH,"Cassini module assembly is unavailable, then partially recovers, before returning to normal.",STRESS_ONLY,false
+SCN-04,Regional multi-tier capacity event,REGIONAL,HIGH,Multiple Tier 3/Tier 2 nodes in one region face a calibrated capacity reduction.,STRESS_ONLY,false
+SCN-05,Combined severe disruption with demand uplift,COMBINED,SEVERE,SCN-01 and SCN-02 overlap with a terminal-demand uplift at all three plants.,STRESS_ONLY,false

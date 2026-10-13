@@ -1,0 +1,71 @@
+ID,Category,Requirement,Plan week,Evidence,Status
+CAP-F-001,Functional - Data,"Import a complete 25-table dataset, inspect its identity and validation state, select a published version with no fallback to another package",Week 3,Demo recording + import test,Not started
+CAP-F-002,Functional - Data,"Distinguish source imports, current/historical master records, drafts, published versions, policy configs and solve runs",Week 3,UI screens + demo,Not started
+CAP-F-003,Functional - Data,"Inspect changes between a draft/successor and its parent: records, fields, references, graph relationships, periods",Week 3,Draft diff screen,Not started
+CAP-F-004,Functional - Data,Resolve blocking validation errors and publish a complete immutable dataset version,Week 3,Demo + publication atomicity test,Not started
+CAP-F-005,Functional - Data,Accept another complete schema-valid dataset whose ID and changes were not built into the product,Week 3,Import of an unseen dataset,Not started
+CAP-F-006,Functional - Data,"Create valid changes to forward cost, capacity, demand, logistics, contract/approval availability and opening inventory",Week 3,Draft editor demo,Not started
+CAP-F-007,Functional - Incoterms,"View every current and historical Incoterm: code, description, responsibility fields, risk-transfer stage, state, affected contracts",Week 4,Incoterm screen,Not started
+CAP-F-008,Functional - Incoterms,"Create, inspect, revise, activate, deactivate and retire Incoterms with authority, history and referential validation",Week 4,Incoterm demo,Not started
+CAP-F-009,Functional - Incoterms,See which contracts and costs an Incoterm change affects before publishing; see its effect on the plan after solving,Week 4,Before/after run comparison,Not started
+CAP-F-010,Functional - Incoterms,Cannot erase a referenced Incoterm's history or leave a contract on an inactive/ineffective rule,Week 3,Validation test,Not started
+CAP-F-011,Functional - Graph,Explore published or draft data as an intuitive visual supply graph,Week 4,Graph screen,Not started
+CAP-F-012,Functional - Graph,"Locate a supplier, node, plant, material or demand point and traverse upstream/downstream",Week 4,Graph demo,Not started
+CAP-F-013,Functional - Graph,Inspect entity facts and connect authored changes and solve results to affected graph elements,Week 4,Graph highlight of changes/flows,Not started
+CAP-F-014,Functional - Configuration,Select and inspect a versioned policy configuration independently of the dataset version,Week 3,Config screen,Not started
+CAP-F-015,Functional - Configuration,Define and compare at least one quantitative resilience intervention without rewriting the dataset,Week 3,Config comparison run,Not started
+CAP-F-016,Functional - Configuration,Vary at least one meaningful within-stage objective parameter without changing code or data,Week 3,Config comparison run,Not started
+CAP-F-017,Functional - Configuration,"Exceptions take effect only with original rule, effective rule, reason, authority, config version and affected result recorded",Week 3,Override demo + authority test,Not started
+CAP-F-018,Functional - Planning,Request or retrieve a P01-P12 plan or an honest explanation of why no valid plan was produced,Week 3,Run demo,Not started
+CAP-F-019,Functional - Planning,"Plan respects approvals, periods, lead times, capacity, recipes, yield, shared resources, MOQ/multiples, setup, inventory, storage, service, logistics, commercial policy",Week 2,Validator report,Not started
+CAP-F-020,Functional - Planning,"Compare submitted BASE result with the published reference at service, objective, aggregate-plan and validation grain",Week 4,BASE comparison screen + reproduction record,Not started
+CAP-F-021,Functional - Planning,"Inspect sourcing, orders, shipments, transformations, inventory and service over the full window",Week 4,Results screens,Not started
+CAP-F-022,Functional - Planning,"Identify material constraints, bottlenecks, approval gates and demand at risk",Week 4,Constraint report screen,Not started
+CAP-F-023,Functional - Planning,Trace material and recursive value from demand and closing inventory back to external sources,Week 4,Cost lineage view,Not started
+CAP-F-024,Functional - Planning,Compare parent vs successor datasets or two policy configs at a consistent grain,Week 4,Comparison screen + CSVs,Not started
+CAP-F-025,Functional - Planning,"Distinguish a valid current result from draft, queued, running, stale, infeasible, interrupted, failed, local, approximate or time-limited",Week 3,Run status UI + stale test,Not started
+CAP-F-026,Functional - Planning,"Produce a decision summary linking versions, changes, plan, validation, trade-offs, recommendation, authority and limitations",Week 4,Decision summary page,Not started
+CAP-F-027,Functional - Generality,All six supplied packages import and validate through the same capability,Week 3,Import all 6 packages,Not started
+CAP-F-028,Functional - Generality,Reproduce BASE through the submitted recursive-value route without using the reference as input,Week 2,BASE reproduction record,Not started
+CAP-F-029,Functional - Generality,Solve and compare selected stress examples as complete planning realities,Week 3,2 stress scenario runs,Not started
+CAP-F-030,Functional - Generality,"Author, validate, publish, solve and compare at least one materially changed dataset (app-launched solve)",Week 4,User-authored dataset demo,Not started
+CAP-F-031,Functional - Generality,Apply a policy intervention to an unchanged dataset and distinguish it from a data change,Week 4,Config comparison demo,Not started
+CAP-M-001,Formulation,Decision method is an explicit algebraic MILP or MINLP formulation,Week 1-2,Formulation document,Not started
+CAP-M-002,Formulation,Recursive-value route reproduces the BASE service and objective-quality controls; reference not used as input,Week 2,BASE reproduction record,Not started
+CAP-M-003,Formulation,Represents bounded recursive weighted-average quantity/value pools and exactly-once cost treatment,Week 2,Fixture match + validator,Not started
+CAP-M-004,Formulation,Lexicographic objective: weighted shortage; served + closing value + non-capitalised cost; surplus/activation tie-break,Week 2,Formulation document + code,Not started
+CAP-M-005,Formulation,All material variables and nonlinear/integer relationships have finite justified bounds,Week 2,Formulation document,Not started
+CAP-M-006,Formulation,"Honest classification of formulation and method; report incumbent, bound, gap and limitations",Week 2,run_metadata.json + method report,Not started
+CAP-M-007,Formulation,Exact/relaxed/approximate/heuristic workflows allowed when departures are identified and independently validated,Week 2,Method report,Not started
+CAP-D-001,Data handling,"Preserve supplied CSVs unchanged; record package identity, schema version and hash",Week 3,Import records,Not started
+CAP-D-002,Data handling,"Persistent master-data storage; sources, drafts, history, publication and run lineage survive restart",Week 3,Restart test,Not started
+CAP-D-003,Data handling,"Each record has business key, immutable version ID, effective interval, audit times, author, reason, predecessor, source/schema, validation state",Week 3,DB schema,Not started
+CAP-D-004,Data handling,effective_from inclusive and effective_to exclusive; missing end is open; audit timestamps in UTC,Week 3,Unit tests,Not started
+CAP-D-005,Data handling,Separate business-valid time from audit time; no overlapping current intervals; superseded versions kept,Week 3,Unit tests,Not started
+CAP-D-006,Data handling,CRUD preserves versions: update by successor and delete by retirement or end-dating,Week 3,Unit tests,Not started
+CAP-D-007,Data handling,Successors name their predecessor; stale or conflicting writes are rejected,Week 3,Stale-write test,Not started
+CAP-D-008,Data handling,"Schema, referential, temporal and authority validation enforced server-side",Week 3,Backend tests,Not started
+CAP-D-009,Data handling,"Atomic publish of an immutable complete version with parent, author, time, purpose, validation, resolved versions and content hash",Week 3,Publication atomicity test,Not started
+CAP-D-010,Data handling,Published version can be withdrawn from future selection without rewriting it,Week 3,Withdraw demo,Not started
+CAP-D-011,Data handling,"Every solve pinned to dataset version, resolved record versions, policy version and method settings",Week 3,run_metadata.json,Not started
+CAP-D-012,Data handling,Export enough data and lineage for a clean instance to reproduce the same published version,Week 3,Export/restore demo,Not started
+CAP-D-013,Data handling,Explicit active state per Incoterm; contract eligible only when it and its Incoterm are active; retire not erase,Week 3,Model + validation test,Not started
+CAP-D-014,Data handling,Cost data is leg-local only; all intermediate and end-to-end values derived inside the formulation,Week 2,Formulation + validator,Not started
+CAP-N-001,Non-functional,"Runs end to end with interactive UI, persistent data and integrated solving",Week 4,Demo recording,Not started
+CAP-N-002,Non-functional,Committed changes survive restart; failed writes leave no partial published state,Week 3,Restart + atomicity tests,Not started
+CAP-N-003,Non-functional,"Authority enforced on mutation, publish and overrides; no secrets in source, exports or logs",Week 3,Authority tests,Not started
+CAP-N-004,Non-functional,"WCAG 2.2 AA on core journeys: keyboard, labels, visible focus, no colour-only meaning, clear errors",Week 4,Accessibility check + keyboard evidence,Not started
+CAP-N-005,Non-functional,Non-solver interactions respond within 2 seconds; long work is non-blocking with progress,Week 4,Response-time measurements,Not started
+CAP-N-006,Non-functional,"Invalid, stale, infeasible, interrupted and failed states can't be mistaken for a valid result; recovery without data loss",Week 4,Recovered failure demo,Not started
+CAP-N-007,Non-functional,"Changes, publications, policy changes and runs record actor, time, inputs and outcome; logs share run IDs",Week 4,Correlated logs,Not started
+CAP-N-008,Non-functional,"Fresh environment can install, initialise, import, test and run with declared commands and locked dependencies",Week 4,Clean-install record,Not started
+CAP-N-009,Non-functional,Backup/export and restore/import reproduce a published version and its lineage,Week 3,Export/restore demo,Not started
+CAP-N-010,Non-functional,Core journeys work in current Chromium desktop at 1280x720,Week 4,Declared browser/viewport + check,Not started
+CAP-V-001,Validation,"Determine whether a dataset satisfies schema, key, domain, unit, currency, period, temporal and cross-table integrity",Week 3,Validation report in app,Not started
+CAP-V-002,Validation,Reproduce the miniature fixture's physical and recursive-value controls within tolerance,Week 2,Fixture test,Not started
+CAP-V-003,Validation,"Independent evidence reconciles physical balance, timing, capacity, approvals, MOQ, storage and service",Week 2,Validator + reconciliation_summary.json,Not started
+CAP-V-004,Validation,"Reconcile quantity, value and unit cost at every pool; detect zero-pool, common-outflow-cost and dilution failures",Week 2,Validator + adversarial tests,Not started
+CAP-V-005,Validation,"Every cost classified exactly once, markup eligibility respected, no precomputed intermediate costs",Week 2,Cost ledger + validator,Not started
+CAP-V-006,Validation,"Dataset, policy, method and run lineage complete enough to reproduce every claimed result",Week 3,run_metadata.json,Not started
+CAP-V-007,Validation,"Reports, exports and app views agree at a consistent grain with evidence-supported solver-status language",Week 4,Final consistency check,Not started
+CAP-V-008,Validation,At least one deliberately invalid or adversarial case fails safely,Week 2,Adversarial test,Not started

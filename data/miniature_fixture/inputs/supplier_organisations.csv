@@ -1,0 +1,9 @@
+supplier_id,supplier_name,parent_group_id,hq_country_code,region_code,financial_risk_band,recovery_time_weeks,open_cost_participant_flag,active_flag
+SUP-0001,Kestrel Metals Group,,FR,EU_WEST,LOW,2,true,true
+SUP-0002,Aurelia Holdings,,FR,EU_WEST,MEDIUM,4,true,true
+SUP-0003,Aurelia Silicon Works,SUP-0002,FR,EU_WEST,MEDIUM,4,true,true
+SUP-0004,Borealis Fine Materials,SUP-0002,GB,UK,HIGH,6,true,true
+SUP-0005,Halvard Precision,,DE,EU_WEST,LOW,2,true,true
+SUP-0006,Meridian Components,,NL,EU_WEST,MEDIUM,3,true,true
+SUP-0007,Cassini Assembly,,DE,EU_WEST,LOW,2,true,true
+SUP-0008,Lindwall Integration,,ES,EU_SOUTH,MEDIUM,3,true,true

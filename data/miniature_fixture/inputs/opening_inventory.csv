@@ -1,0 +1,3 @@
+node_id,material_id,on_hand_quantity,reserved_quantity,usable_quantity,opening_unit_cost_eur,opening_total_value_eur,cost_basis_source,valuation_date
+NODE-0006,MAT-0002,20.0,0.0,20.0,2.4,48.0,SYNTHETIC_BOOK_VALUE,2027-01-03
+NODE-0011,MAT-0005,10.0,0.0,10.0,24.6,246.0,SYNTHETIC_BOOK_VALUE,2027-01-03

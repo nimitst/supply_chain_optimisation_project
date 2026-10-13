@@ -1,0 +1,8 @@
+recipe_id,node_id,output_material_id,recipe_group_id,activation_mode,yield_rate,minimum_run_quantity,setup_required_flag,effective_from_period,effective_to_period,active_flag
+RCP-00001,NODE-0004,MAT-0003,,BLENDABLE,1.0,1.0,true,P02,P02,true
+RCP-00002,NODE-0005,MAT-0003,,BLENDABLE,1.0,1.0,true,P02,P02,true
+RCP-00003,NODE-0006,MAT-0004,,BLENDABLE,0.8,1.0,true,P02,P02,true
+RCP-00004,NODE-0007,MAT-0004,,BLENDABLE,1.0,1.0,true,P02,P02,true
+RCP-00005,NODE-0008,MAT-0004,,BLENDABLE,1.0,1.0,true,P02,P02,true
+RCP-00006,NODE-0009,MAT-0005,,BLENDABLE,1.0,1.0,true,P03,P03,true
+RCP-00007,NODE-0010,MAT-0005,,BLENDABLE,1.0,1.0,true,P03,P03,true
