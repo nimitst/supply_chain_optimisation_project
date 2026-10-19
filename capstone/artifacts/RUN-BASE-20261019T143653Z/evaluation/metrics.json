@@ -1,0 +1,26 @@
+{
+  "capstone_id": "CAP-001",
+  "run_id": "RUN-BASE-20261019T143653Z",
+  "dataset_version_id": "BASE@a298c1b63350",
+  "demand_quantity": 9301.8,
+  "served_quantity": 9301.8,
+  "shortage_quantity": 0.0,
+  "service_rate": 1.0,
+  "weighted_shortage": 0.0,
+  "terminal_served_value_eur": 3475312.271667867,
+  "incremental_spend_eur": 525681.3594553097,
+  "closing_inventory_quantity": 6149.783466225257,
+  "closing_inventory_value_eur": 778545.6003864427,
+  "noncapitalised_cost_eur": 164885.98168914596,
+  "hard_violation_count": 0,
+  "maximum_residual": 5.820766091346741e-11,
+  "resilience_metrics": {
+    "active_contracts": 68,
+    "active_shipments": 89,
+    "active_production_runs": 16,
+    "total_source_quantity": 300.0,
+    "total_surge_quantity": 0.0,
+    "critical_service_rate": 1.0,
+    "stage_2_value_cost_eur": 4418743.853743456
+  }
+}
