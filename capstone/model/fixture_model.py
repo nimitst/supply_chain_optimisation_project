@@ -5,12 +5,13 @@ material and period, then checks the plan against the hand-built spreadsheet.
 Values and unit costs come later (layer 2).
 """
 import math
-from pathlib import Path
 
 import pandas as pd
 import pyomo.environ as pyo
 
-DATA = Path(__file__).parent / "data" / "miniature_fixture" / "inputs"
+from capstone.paths import FIXTURE_INPUTS
+
+DATA = FIXTURE_INPUTS
 
 # Quantities from the hand-built spreadsheet
 EXPECTED_SHIP = {"LANE-00001": 60, "LANE-00002": 40, "LANE-00003": 80, "LANE-00004": 30,
@@ -54,7 +55,7 @@ def load_data():
                right_on=["seller_node_id", "buyer_node_id"])
         .merge(load("supply_contracts")[["contract_id", "approval_id", "incoterm_code",
                                          "contract_handling_days", "minimum_order_quantity",
-                                         "order_multiple", "fixed_order_cost",
+                                         "order_multiple", "fixed_order_cost", "horizon_activation_cost",
                                          "effective_from_period", "effective_to_period",
                                          "active_flag"]],
                on="approval_id")
@@ -135,6 +136,7 @@ def load_data():
         (r.node_id, r.material_id): (r.maximum_storage_quantity if bool(r.allow_inventory_flag) else 0.0)
         for r in pol.itertuples()
     }
+    d["holding_cost"] = {(r.node_id, r.material_id): r.holding_cost_eur_per_unit_week for r in pol.itertuples()}
 
     opening = load("opening_inventory")
     d["opening"] = {(r.node_id, r.material_id): r.usable_quantity for r in opening.itertuples()}
@@ -144,6 +146,8 @@ def load_data():
     dem = dem[dem["demand_quantity"] > 0]
     d["demand"] = {(r.plant_id, r.material_id, r.period_id): r.demand_quantity for r in dem.itertuples()}
     d["weight"] = {(r.plant_id, r.material_id, r.period_id): r.service_weight for r in dem.itertuples()}
+    d["shortage_penalty"] = {(r.plant_id, r.material_id, r.period_id): r.shortage_penalty_eur_per_unit
+                             for r in dem.itertuples()}
 
     return d
 
@@ -380,17 +384,41 @@ def build_value_model(d, q):
             return qty * d["price"][arcs.loc[l, "contract_id"], t]     # external purchase
         return qty * v.unit_cost[arcs.loc[l, "origin_node_id"], arcs.loc[l, "material_id"], t]
 
+    # One expression per cost component, so the ledger can total each one (cost policy table)
+    @v.Expression(v.SHIP)
+    def purchase(v, l, t):
+        # EXTERNAL_PURCHASE: only at a boundary, where goods value is the external price
+        return v.goods[l, t] if is_boundary(l) else 0
+
+    @v.Expression(v.SHIP)
+    def freight(v, l, t):
+        a = arcs.loc[l]
+        return a.pays_freight * a.variable_freight_cost_per_unit * q["ship"][l, t]
+
+    @v.Expression(v.SHIP)
+    def insurance(v, l, t):
+        a = arcs.loc[l]
+        return a.pays_insurance * a.insurance_rate_pct_of_goods * v.goods[l, t]
+
+    @v.Expression(v.SHIP)
+    def duty(v, l, t):
+        a = arcs.loc[l]
+        customs_base = v.goods[l, t] + (v.freight[l, t] if a.customs_value_basis == "GOODS_PLUS_FREIGHT" else 0)
+        return a.pays_duty * a.duty_rate * customs_base
+
+    @v.Expression(v.SHIP)
+    def fixed_shipment(v, l, t):
+        a = arcs.loc[l]
+        return a.pays_freight * a.fixed_shipment_cost
+
+    @v.Expression(v.SHIP)
+    def fixed_order(v, l, t):
+        return arcs.loc[l, "fixed_order_cost"]
+
     @v.Constraint(v.SHIP)
     def receipt(v, l, t):
-        a, qty = arcs.loc[l], q["ship"][l, t]
-        freight = a.pays_freight * a.variable_freight_cost_per_unit * qty
-        insurance = a.pays_insurance * a.insurance_rate_pct_of_goods * v.goods[l, t]
-        customs_base = v.goods[l, t] + (freight if a.customs_value_basis == "GOODS_PLUS_FREIGHT" else 0)
-        duty = a.pays_duty * a.duty_rate * customs_base
-        fixed_shipment = a.pays_freight * a.fixed_shipment_cost
-        fixed_order = a.fixed_order_cost
-        return v.receipt_value[l, t] == (v.goods[l, t] + freight + insurance + duty
-                                         + fixed_shipment + fixed_order)
+        return v.receipt_value[l, t] == (v.goods[l, t] + v.freight[l, t] + v.insurance[l, t]
+                                         + v.duty[l, t] + v.fixed_shipment[l, t] + v.fixed_order[l, t])
 
     # Value entering at a boundary node: the external price of what it ships out
     source_value = {}
@@ -400,17 +428,35 @@ def build_value_model(d, q):
             source_value[key] = source_value.get(key, 0) + qty * d["price"][arcs.loc[l, "contract_id"], t]
 
     # ---------------- Rule 4: make ----------------
+    @v.Expression(v.PROD)
+    def input_value(v, r, t):
+        out, node = q["out"][r, t], recipes.loc[r, "node_id"]
+        return sum(v.unit_cost[node, mat, t] * out * qpo / recipes.loc[r, "yield_rate"]
+                   for (mat, qpo) in d["inputs"][r])
+
+    @v.Expression(v.PROD)
+    def conversion(v, r, t):
+        return d["conv"][r, t].variable_conversion_cost_per_output * q["out"][r, t]
+
+    @v.Expression(v.PROD)
+    def setup(v, r, t):
+        return d["conv"][r, t].fixed_setup_cost      # the recipe runs, so setup applies
+
+    @v.Expression(v.PROD)
+    def overhead(v, r, t):
+        c = d["conv"][r, t]
+        return c.eligible_overhead_fixed + c.eligible_overhead_variable * q["out"][r, t]
+
+    @v.Expression(v.PROD)
+    def markup(v, r, t):
+        # applied once, to input value + conversion + setup + overhead
+        base = v.input_value[r, t] + v.conversion[r, t] + v.setup[r, t] + v.overhead[r, t]
+        return d["conv"][r, t].markup_rate * base
+
     @v.Constraint(v.PROD)
     def transformation(v, r, t):
-        out, node = q["out"][r, t], recipes.loc[r, "node_id"]
-        c = d["conv"][r, t]
-        inputs = sum(v.unit_cost[node, mat, t] * out * qpo / recipes.loc[r, "yield_rate"]
-                     for (mat, qpo) in d["inputs"][r])
-        base = (inputs
-                + c.variable_conversion_cost_per_output * out
-                + c.fixed_setup_cost
-                + c.eligible_overhead_fixed + c.eligible_overhead_variable * out)
-        return v.output_value[r, t] == base * (1 + c.markup_rate)
+        return v.output_value[r, t] == (v.input_value[r, t] + v.conversion[r, t] + v.setup[r, t]
+                                        + v.overhead[r, t] + v.markup[r, t])
 
     # ---------------- the terms of the pool value balance ----------------
     @v.Expression(v.POOLS, v.T)
@@ -491,6 +537,46 @@ EXPECTED_OUTPUT_VALUE = {"RCP-00001": 330, "RCP-00002": 242, "RCP-00003": 540, "
                          "RCP-00005": 132, "RCP-00006": 1122, "RCP-00007": 731.5}
 
 
+CAPITALISED = ["EXTERNAL_PURCHASE", "FREIGHT", "DUTY", "INSURANCE", "FIXED_ORDER", "FIXED_SHIPMENT",
+               "CONVERSION", "SETUP", "OVERHEAD", "SURGE", "MARKUP"]
+NON_CAPITALISED = ["HOLDING", "ACTIVATION", "SHORTAGE"]
+
+
+def cost_ledger(d, q, v):
+    """Total EUR per cost component, each realised cost counted exactly once.
+
+    Capitalised components come from the value model's own expressions, so the
+    ledger can't drift from the valuation. Non-capitalised ones never enter pool
+    value; they are totalled from the fixed plan.
+    """
+    def total(expr):
+        return sum(pyo.value(e) for e in expr.values())
+
+    used_contracts = {d["arcs"].loc[l, "contract_id"] for (l, _) in v.SHIP}
+    activation = sum(d["arcs"].drop_duplicates("contract_id").set_index("contract_id")
+                     .loc[c, "horizon_activation_cost"] for c in used_contracts)
+    holding = sum(qty * d["holding_cost"][n, k] for (n, k, _), qty in q["inv"].items())
+    shortage = sum((d["demand"][i] - q["serve"][i]) * (d["shortage_penalty"][i] or 0)
+                   for i in q["serve"])
+
+    return {
+        "EXTERNAL_PURCHASE": total(v.purchase),
+        "FREIGHT": total(v.freight),
+        "DUTY": total(v.duty),
+        "INSURANCE": total(v.insurance),
+        "FIXED_ORDER": total(v.fixed_order),
+        "FIXED_SHIPMENT": total(v.fixed_shipment),
+        "CONVERSION": total(v.conversion),
+        "SETUP": total(v.setup),
+        "OVERHEAD": total(v.overhead),
+        "SURGE": 0.0,          # not modelled yet: the fixture has no surge capacity
+        "MARKUP": total(v.markup),
+        "HOLDING": holding,
+        "ACTIVATION": activation,
+        "SHORTAGE": shortage,
+    }
+
+
 def report_values(d, q, v):
     def mark(x, y):
         return "✓" if abs(x - y) <= 1e-3 else "✗"
@@ -508,22 +594,7 @@ def report_values(d, q, v):
     served = pyo.value(v.served_value)
     closing = pyo.value(v.terminal_closing_value)
     opening = sum(d["opening_value"].values())
-
-    # Capitalised cost = everything added to value anywhere in the network:
-    #   receipts: receipt value minus the goods value carried in from the seller's pool
-    #             (at a boundary the goods value is the external purchase, so it all counts)
-    #   recipes:  output value minus the input value consumed
-    added = 0.0
-    recipes = d["recipes"]
-    for (l, t) in v.SHIP:
-        boundary = any((d["arcs"].loc[l, "contract_id"], s) in d["price"] for s in d["periods"])
-        carried_in = 0 if boundary else pyo.value(v.goods[l, t])
-        added += pyo.value(v.receipt_value[l, t]) - carried_in
-    for (r, t) in v.PROD:
-        node, yld = recipes.loc[r, "node_id"], recipes.loc[r, "yield_rate"]
-        inputs = sum(pyo.value(v.unit_cost[node, mat, t]) * q["out"][r, t] * qpo / yld
-                     for (mat, qpo) in d["inputs"][r])
-        added += pyo.value(v.output_value[r, t]) - inputs
+    added = sum(cost_ledger(d, q, v)[c] for c in CAPITALISED)
 
     print(f"\nServed value:          {served:>9.2f}  (expected 2073.00)  {mark(served, 2073)}")
     print(f"Closing stock value:   {closing:>9.2f}  (expected  166.30)  {mark(closing, 166.3)}")

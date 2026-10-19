@@ -4,12 +4,12 @@ Decides how much to ship on each boundary lane so every Tier 3 node receives
 the input it needs, at the lowest landed cost. Then checks the receipt values
 against the hand-built spreadsheet (258, 174, 182, 72, 172, 169).
 """
-from pathlib import Path
-
 import pandas as pd
 import pyomo.environ as pyo
 
-DATA = Path(__file__).parent / "data" / "miniature_fixture" / "inputs"
+from capstone.paths import FIXTURE_INPUTS
+
+DATA = FIXTURE_INPUTS
 PERIOD = "P01"
 
 
