@@ -1,0 +1,80 @@
+"""The general network model and the independent validator, tested on the fixture.
+
+1. The model built for BASE must still reproduce the fixture's published totals.
+2. The validator must pass the model's own evidence files.
+3. The validator must catch deliberately broken evidence (CAP-V-008).
+"""
+import pandas as pd
+import pytest
+
+from capstone.evidence import writer
+from capstone.model import network_model as nm
+from capstone.paths import FIXTURE_CONTROL_TOTALS, FIXTURE_INPUTS
+from capstone.validation import validate_run
+
+
+@pytest.fixture(scope="module")
+def fixture_run():
+    return nm.run(FIXTURE_INPUTS, iterations=1, time_limit=30, log=lambda *a: None)
+
+
+@pytest.fixture()
+def run_dir(fixture_run, tmp_path):
+    writer.write_solution(fixture_run, tmp_path, "RUN-TEST", "FIXTURE@test")
+    (tmp_path / "evaluation").mkdir(exist_ok=True)
+    return tmp_path
+
+
+def expected(description):
+    ct = pd.read_csv(FIXTURE_CONTROL_TOTALS).set_index("description")
+    return ct.loc[description, "expected_value"]
+
+
+def test_fixture_totals_reproduced(fixture_run):
+    for comp, total in fixture_run.totals.items():
+        assert total == pytest.approx(expected(f"Ledger total for {comp}"), abs=1e-3), comp
+    assert fixture_run.stage1 == pytest.approx(0, abs=1e-6)
+    assert fixture_run.stage2 == pytest.approx(expected("Stage-2 value before non-capitalised cost"), abs=1e-3)
+
+
+def test_validator_passes_clean_run(run_dir):
+    summary, extra = validate_run.write_validation(run_dir, FIXTURE_INPUTS)
+    assert extra["failures"] == []
+    assert summary["reconciliation_pass_flag"]
+    errors = validate_run.check_schemas(run_dir, names=[f for f in validate_run.FILES if f.startswith("solution")]
+                                       + ["evaluation/constraint_report.csv", "evaluation/reconciliation_summary.json"])
+    assert errors == {}
+
+
+def tamper(run_dir, name, row, column, change):
+    path = run_dir / "solution" / name
+    df = pd.read_csv(path)
+    df.loc[row, column] = change(df.loc[row, column])
+    df.to_csv(path, index=False)
+
+
+def failures(run_dir):
+    _summary, extra = validate_run.write_validation(run_dir, FIXTURE_INPUTS)
+    return extra["failures"]
+
+
+def test_inflated_receipt_value_is_caught(run_dir):
+    # double-counting a cost on one shipment must break the receipt and pool checks
+    tamper(run_dir, "shipments.csv", 0, "receipt_value_eur", lambda x: x + 25)
+    assert any("receipt value" in f for f in failures(run_dir))
+
+
+def test_markup_on_freight_is_caught(run_dir):
+    tamper(run_dir, "production.csv", 0, "markup_eur", lambda x: x * 1.1)
+    assert any("markup" in f for f in failures(run_dir))
+
+
+def test_lost_quantity_is_caught(run_dir):
+    # a shipment that silently drops units breaks the physical balance
+    tamper(run_dir, "shipments.csv", 0, "quantity", lambda x: x - 10)
+    assert any(f.startswith(("quantity", "integrality", "bound")) for f in failures(run_dir))
+
+
+def test_unit_cost_not_weighted_average_is_caught(run_dir):
+    tamper(run_dir, "inventory_cost_rollforward.csv", 5, "pool_unit_cost_eur", lambda x: x + 0.5)
+    assert any(f.startswith("unit_cost") for f in failures(run_dir))

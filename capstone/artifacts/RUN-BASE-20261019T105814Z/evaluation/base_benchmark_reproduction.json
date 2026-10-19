@@ -1,0 +1,14 @@
+{
+  "run_id": "RUN-BASE-20261019T105814Z",
+  "dataset_version_id": "BASE@a298c1b63350",
+  "benchmark_id": "CAP-001-BASE-REFERENCE-001",
+  "benchmark_contract_hash": "07eb40812064e12dfd4f9da13b417bcd88e6b92d1d76f9fa5dcceb3940517381",
+  "physical_validation_pass_flag": true,
+  "recursive_validation_pass_flag": true,
+  "candidate_service_rate": 1.0,
+  "candidate_weighted_shortage": 2.4868995751603507e-14,
+  "candidate_stage_2_value_cost_eur": 4418743.853743456,
+  "published_reproduction_ceiling_eur": 4511044.883808319,
+  "reproduction_pass_flag": true,
+  "material_difference_explanation": "Stage 2 differs from the reference by -47,636.78 EUR (ceiling headroom +92,301.03 EUR). Largest component differences versus the reference: FREIGHT -14,929 EUR; FIXED_SHIPMENT -9,247 EUR; DUTY -7,962 EUR; SETUP -5,397 EUR; MARKUP -4,561 EUR. Served value 3,475,312 vs 3,530,060; closing value 778,546 vs 771,152. The allocation is independently derived from leg-local data; the reference is used only for this comparison."
+}

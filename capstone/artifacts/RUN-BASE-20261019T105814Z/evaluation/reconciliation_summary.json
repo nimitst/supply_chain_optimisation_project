@@ -1,0 +1,14 @@
+{
+  "run_id": "RUN-BASE-20261019T105814Z",
+  "dataset_version_id": "BASE@a298c1b63350",
+  "quantity_checks": 20600,
+  "value_checks": 10633,
+  "unit_cost_checks": 2237,
+  "failed_checks": 0,
+  "maximum_quantity_residual": 5.684341886080802e-14,
+  "maximum_value_residual_eur": 5.820766091346741e-11,
+  "maximum_unit_cost_residual_eur_per_unit": 1.6768808563938364e-11,
+  "maximum_integrality_residual": 0.0,
+  "maximum_bound_violation": 5.684341886080802e-14,
+  "reconciliation_pass_flag": true
+}
