@@ -7,10 +7,19 @@ repository root.
 ```
 capstone/
 ├── paths.py            where the supplied data lives (one place to change)
+├── pipeline.py         one run end to end: model -> evidence files -> validator -> benchmark
+├── config/
+│   └── policy_configuration.json  declared objective order, locks and data interpretations
 ├── model/              the optimisation model
+│   ├── network_model.py         general model for any complete dataset (BASE, SCN-xx, authored)
 │   ├── fixture_model.py         full fixture: quantities (layer 1) + values (layer 2)
 │   ├── fixture_t4_t3.py         first small model: Tier 4 -> Tier 3 lanes only
-│   └── check_control_totals.py  compares the model with the 105 published control totals
+│   └── check_control_totals.py  compares the fixture model with the 105 published control totals
+├── evidence/
+│   └── writer.py                writes the per-run output files
+├── validation/
+│   └── validate_run.py          independent validator (imports nothing from model/)
+├── artifacts/          run directories: <run_id>/solution/*.csv, <run_id>/evaluation/*
 ├── tests/              automated tests (pytest)
 ├── learning/           practice scripts (MO-book example, table lookup)
 └── planning/           4-week plan and requirements checklist (Notion imports)
@@ -18,14 +27,89 @@ capstone/
 
 ## Running
 
-Run everything from the repository root, with the virtual environment active:
+Run everything from the repository root, with the virtual environment active
+(`pip install -r requirements.txt`):
 
 ```bash
 python -m pytest -v                            # all tests
+python -m capstone.pipeline BASE               # solve BASE, write the 11 files, validate, compare with benchmark
+python -m capstone.validation.validate_run capstone/artifacts/<run_id> BASE   # re-validate a run
 python -m capstone.model.fixture_model         # solve the fixture and compare with the spreadsheet
 python -m capstone.model.check_control_totals  # check all 105 published control totals
-python -m capstone.model.fixture_t4_t3         # the small Tier 4 -> Tier 3 model
 ```
 
-The `python -m` form runs a file as part of the `capstone` package, so its
-imports (`from capstone.model... import ...`) work.
+`pipeline.py` options: `--time-limit` seconds per MILP stage (default 120),
+`--iterations` (default 3), `--mip-gap` (default 1e-4), `--from-db` (read the
+dataset from PostgreSQL instead of the CSV folder).
+
+## PostgreSQL
+
+1. Install PostgreSQL 18 (EDB installer from postgresql.org) and, as the `postgres`
+   superuser (pgAdmin Query Tool):
+   ```sql
+   CREATE ROLE cap001_app LOGIN PASSWORD '...';
+   CREATE DATABASE cap001 OWNER cap001_app;
+   -- then, connected to cap001:
+   CREATE EXTENSION IF NOT EXISTS btree_gist;
+   ```
+2. Put the connection in `.env` in the repository root (ignored by git):
+   `CAP001_DATABASE_URL=postgresql://cap001_app:...@localhost:5432/cap001`
+3. Load the supplied packages, unchanged, into the `raw` schema:
+   ```bash
+   python -m capstone.db.raw              # all six datasets (or name them: BASE SCN-01)
+   ```
+   Each package loads in one transaction, its file hashes are checked against the
+   manifest first, and loading it again does nothing. `raw.source_file` keeps the
+   original bytes and SHA-256 of every CSV.
+
+`capstone/db/raw.py` is the raw source evidence only. Versioned master records and
+published dataset versions (CAP-D-003..D-011) are still to be built on top of it.
+
+## The BASE method (what to say in the defence)
+
+**Formulation (MINLP).** Layer 1 is a MILP over routes (contract × lane × period):
+integer lots, MOQ, shared lane capacity, contract activation, horizon approval
+share caps, regular and surge production with shared capacity groups, EXCLUSIVE
+recipe groups, minimum runs, boundary supply, storage, HARD safety stock and the
+pool balance. Layer 2 is the recursive weighted-average valuation: receipt value,
+transformation value with markup applied once, pool value, one unit cost per pool
+and period, closing and served value. Together they are a MINLP, because value =
+unit cost × quantity and unit cost depends on the plan.
+
+**Objective (lexicographic, CAP-M-004).**
+1. weighted shortage;
+2. served value + terminal closing value + non-capitalised cost (activation + holding);
+3. tie-break: terminal surplus stock + number of activations.
+
+**Why Stage 2 can be optimised as a MILP.** Value is conserved through every pool, so
+served value + closing value = opening book value + every capitalised cost. Opening
+book value is a constant, so Stage 2 is the total realised cost. All of that cost is
+linear in the plan except insurance, duty and markup. Those three are charged on a
+goods value that the plan itself sets, so they are priced with estimated pool unit
+values. The loop runs: solve the MILP, fix the integers, polish the continuous LP,
+solve the exact value LP, update the estimates, repeat. Every candidate is scored by
+its exact Stage 2, and the best one is kept.
+
+**Classification (CAP-M-006).** HEURISTIC. The MILP stages report incumbent, bound
+and gap. A stage that stops on the time limit is labelled `feasible_time_limited`.
+No global optimality is claimed.
+
+**Interpretations the pack doesn't state** (all in `config/policy_configuration.json`):
+
+| Rule | Choice | Evidence |
+|---|---|---|
+| Lead time | ceil((handling + transit days) / 7) | reproduces every BASE reference pool balance exactly |
+| Boundary source value | mean EUR price of the active boundary contracts for that pool and period | reproduces reference EXTERNAL_PURCHASE exactly |
+| Approval share cap | over the horizon, not per period | the reference breaks the per-period version 67 times |
+| Safety stock | HARD enforced; SOFT and REPORT_ONLY reported | the reference respects HARD, not SOFT |
+| Setup cost | only when `setup_required_flag` is true | one non-setup recipe carries a 21.9M "setup" |
+| Activation FX | P01 rate | 129 EUR (0.1%) below the reference total; the exact rule isn't recoverable |
+| Surge premium currency | source EUR; transformation in the conversion-cost currency | the tables have no currency column; BASE uses no surge |
+
+These were checked against the reference solution as **calibration evidence only**.
+The reference is never read by the model.
+
+**Independent validation.** `validation/validate_run.py` re-implements every rule from
+the specification and reads only the input CSVs and the output files. The tests
+show it catches an inflated receipt, a wrong markup, lost quantity and a
+non-weighted-average unit cost.
