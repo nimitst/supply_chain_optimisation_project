@@ -1,15 +1,15 @@
 """Follow the links between fixture tables to find out what a node sells.
 
 Usage:
-    python node_lookup.py              # defaults to NODE-0001
-    python node_lookup.py NODE-0003
+    python capstone/learning/node_lookup.py              # defaults to NODE-0001
+    python capstone/learning/node_lookup.py NODE-0003
 """
 import sys
 from pathlib import Path
 
 import pandas as pd
 
-DATA = Path(__file__).parent / "data" / "miniature_fixture" / "inputs"
+DATA = Path(__file__).resolve().parents[2] / "data" / "miniature_fixture" / "inputs"
 
 
 def load(table):
