@@ -1,7 +1,7 @@
 import pyomo.environ as pyo
 import pytest
 
-from fixture_t4_t3 import EXPECTED, NEED, build_model, load_arcs, solve
+from capstone.model.fixture_t4_t3 import EXPECTED, NEED, build_model, load_arcs, solve
 
 def test_baseline_matches_spreadsheet():
     arcs = load_arcs()
