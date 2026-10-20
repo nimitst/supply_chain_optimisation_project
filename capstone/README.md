@@ -145,6 +145,43 @@ approved original value). Each run writes `evaluation/policy_exceptions.json` wi
 shipments every exception made possible. The run's policy is saved in
 `inputs/policy_configuration.json`, and the independent validator applies it too.
 
+### Background solve runs (CAP-F-018, F-025, N-005, N-006)
+
+```bash
+python -m capstone.jobs.worker &                                    # leave running
+python -m capstone.jobs.runs submit --version BASE@v1 --policy DEFAULT@v1 --actor nimit --purpose "..."
+python -m capstone.jobs.runs list                                   # state, freshness, progress
+```
+
+`solve.run` pins the dataset version, policy version and method settings when a run is
+requested. The worker claims queued runs with `FOR UPDATE SKIP LOCKED` (several workers
+never take the same run) and sends a heartbeat with progress while solving. A run ends
+in one of these states:
+
+| State | Meaning |
+|---|---|
+| SUCCEEDED | a plan that passed independent validation |
+| INFEASIBLE | no plan satisfies the hard constraints; the solver's explanation is kept |
+| FAILED | a crash, or a plan that failed validation (never shown as valid) |
+| INTERRUPTED | the worker stopped sending heartbeats; resubmit to retry |
+| CANCELLED | withdrawn before it started |
+
+The database refuses any other transition, any change to a run's pinned inputs, and
+any deletion. Every transition is logged in `solve.run_event`. The `solve.run_status`
+view adds freshness: CURRENT, or STALE when the dataset or policy version was
+withdrawn or a newer one exists. `runs.label()` combines this with TIME-LIMITED and
+HEURISTIC, so a stale or time-limited result can't pass for a current optimal one.
+
+### Disruption impacts (stress scenarios)
+
+The supplied SCN packages are BASE plus `disruption_impacts.csv`, and the capacity,
+lane and demand tables are unchanged. `capstone/model/impacts.py` applies the impacts
+per period: capacity multipliers and availability (source and transformation,
+optionally for one material), lane capacity, transit days (before the conversion to
+weeks) and freight, demand, and cost multipliers on scenario-sensitive prices and
+conversion costs. The validator reads the impacts with its own code. Replacement
+impacts aren't supported yet and are refused with an error.
+
 Business time defaults to the start of the planning horizon (P01, 2027-01-04), not
 today, because the datasets describe 2027 planning weeks. ASSUMPTION: a solve reads
 the masters as valid at the horizon start. Changes that vary across periods belong in

@@ -101,6 +101,80 @@ def check_schemas(run_dir, names=None):
 
 
 # =============================================================================
+# Disruption impacts, read independently from the specification (not the model's code)
+# =============================================================================
+class Disruptions:
+    """Per-period factors from disruption_impacts.csv: availability=false zeroes capacity,
+    multipliers scale capacity / lane capacity / transit days / cost / demand within
+    [start, end]; target_material_id narrows a node impact; overlapping rows multiply."""
+
+    def __init__(self, load, nodes):
+        scen = load("disruption_scenarios")
+        active = set(scen.loc[scen["active_flag"].astype(bool), "scenario_id"])
+        orgs = load("supplier_organisations").set_index("supplier_id")
+        self.rows = []
+        for r in load("disruption_impacts").itertuples():
+            if r.scenario_id not in active:
+                continue
+            if isinstance(r.replacement_field, str) and r.replacement_field:
+                raise ValueError(f"{r.impact_id}: replacement impacts are not supported")
+            kind, target = r.target_entity_type, r.target_entity_id
+            if kind == "NODE":
+                where = {target}
+            elif kind == "ORGANISATION":
+                where = set(nodes.index[nodes["supplier_id"] == target])
+            elif kind == "PARENT_GROUP":
+                group = set(orgs.index[orgs["parent_group_id"] == target]) | {target}
+                where = set(nodes.index[nodes["supplier_id"].isin(group)])
+            elif kind == "REGION":
+                where = set(nodes.index[nodes["region_code"] == target])
+            else:
+                where = set()
+            text = lambda v: v if isinstance(v, str) and v else None
+            self.rows.append({"kind": kind, "target": target, "nodes": where, "material": text(r.target_material_id),
+                              "component": text(r.target_cost_component), "start": r.start_period_id,
+                              "end": r.end_period_id, "available": bool(r.availability_flag),
+                              "capacity": r.capacity_multiplier, "lane": r.lane_capacity_multiplier,
+                              "transit": r.transit_time_multiplier, "cost": r.cost_multiplier,
+                              "demand": r.demand_multiplier})
+
+    def factor(self, t, field, applies, zero_if_unavailable=True):
+        f = 1.0
+        for r in self.rows:
+            if r["start"] <= t <= r["end"] and applies(r):
+                f *= r[field] if (r["available"] or not zero_if_unavailable) else 0.0
+        return f
+
+    def at_node(self, r, node, material):
+        node_kind = r["kind"] in ("NODE", "ORGANISATION", "PARENT_GROUP", "REGION")
+        return (node_kind and node in r["nodes"] and r["material"] in (None, material)) or (
+            r["kind"] == "MATERIAL" and r["target"] == material)
+
+    def source(self, node, material, t):
+        return self.factor(t, "capacity", lambda r: self.at_node(r, node, material))
+
+    def recipe(self, recipe, node, output, t):
+        return self.factor(t, "capacity", lambda r: self.at_node(r, node, output)
+                           or (r["kind"] == "RECIPE" and r["target"] == recipe))
+
+    def lane(self, lane, t, field, component=None):
+        on_lane = lambda r: r["kind"] == "LANE" and r["target"] == lane
+        if field == "cost":
+            allowed = {None: {"FREIGHT", "FIXED_SHIPMENT"}, "FREIGHT": {"FREIGHT"}, "FIXED_SHIPMENT": {"FIXED_SHIPMENT"}}
+            return self.factor(t, "cost", lambda r: on_lane(r) and component in allowed.get(r["component"], set()),
+                               zero_if_unavailable=False)
+        return self.factor(t, field, on_lane, zero_if_unavailable=(field == "lane"))
+
+    def demand(self, plant, material, t):
+        return self.factor(t, "demand", lambda r: r["kind"] == "TERMINAL_DEMAND" and r["target"] == f"{plant}|{material}",
+                           zero_if_unavailable=False)
+
+    def cost(self, t, component, applies):
+        return self.factor(t, "cost", lambda r: r["component"] in (None, component) and applies(r),
+                           zero_if_unavailable=False)
+
+
+# =============================================================================
 # The independent recomputation
 # =============================================================================
 class Checker:
@@ -177,6 +251,8 @@ def validate(run_dir, data_dir):
     pol = load("inventory_policies").set_index(["node_id", "material_id"])
     opening = load("opening_inventory").set_index(["node_id", "material_id"])
     demand = load("terminal_demand").set_index(["plant_id", "material_id", "period_id"])
+    dis = Disruptions(load, nodes)
+    demand["demand_quantity"] = [q * dis.demand(p, m, t) for (p, m, t), q in demand["demand_quantity"].items()]
     prices = load("external_source_prices").set_index(["contract_id", "period_id"])
     duty = load("import_duty_rates")
 
@@ -206,7 +282,7 @@ def validate(run_dir, data_dir):
               and (ln.origin_node_id, ln.destination_node_id) == (a.seller_node_id, a.buyer_node_id)
               and s.material_id == a.material_id)
         ck.bound("ROUTE_ELIGIBILITY", "ROUTE", label, t, 1.0 if ok else 0.0, ">=", 1.0)
-        lead = math.ceil((cr.contract_handling_days + ln.base_transit_days) / 7)
+        lead = math.ceil((cr.contract_handling_days + ln.base_transit_days * dis.lane(s.lane_id, t, "transit")) / 7)
         ck.bound("LEAD_TIME", "ROUTE", label, t, float(idx[s.arrival_period_id]), "=", float(idx[t] + lead))
         lots = s.quantity / cr.order_multiple
         ck.counts["integrality"] += 1
@@ -229,7 +305,8 @@ def validate(run_dir, data_dir):
         goods = s.quantity * seller_uc
         ck.eq("value", f"{label} dispatched value", s.dispatched_value_eur, goods)
         rate = fx[ln.freight_currency, t]
-        freight = ic.buyer_pays_main_carriage * ln.variable_freight_cost_per_unit * rate * s.quantity
+        freight = (ic.buyer_pays_main_carriage * ln.variable_freight_cost_per_unit
+                   * dis.lane(s.lane_id, t, "cost", "FREIGHT") * rate * s.quantity)
         rule = duty[(duty.origin_country_code == nodes.loc[a.seller_node_id, "country_code"])
                     & (duty.destination_country_code == nodes.loc[a.buyer_node_id, "country_code"])
                     & (duty.material_family == mats.loc[a.material_id, "material_family"])
@@ -241,7 +318,8 @@ def validate(run_dir, data_dir):
             base = goods + (freight if rule.customs_value_basis.iloc[0] == "GOODS_PLUS_FREIGHT" else 0.0)
             duty_eur = ic.buyer_pays_import_duty * rule.duty_rate.iloc[0] * base
         insurance = ic.buyer_pays_insurance * ln.insurance_rate_pct_of_goods * goods
-        fixed_ship = ic.buyer_pays_main_carriage * ln.fixed_shipment_cost * rate
+        fixed_ship = (ic.buyer_pays_main_carriage * ln.fixed_shipment_cost
+                      * dis.lane(s.lane_id, t, "cost", "FIXED_SHIPMENT") * rate)
         fixed_order = cr.fixed_order_cost * fx[cr.currency, t]
         for name, got, want in [("freight", s.freight_eur, freight), ("duty", s.duty_eur, duty_eur),
                                 ("insurance", s.insurance_eur, insurance),
@@ -254,7 +332,7 @@ def validate(run_dir, data_dir):
             totals[k] += val
 
     for (l, t), q in lane_load.items():
-        ck.bound("LANE_CAPACITY", "LANE", l, t, q, "<=", float(lanes.loc[l, "weekly_capacity"]))
+        ck.bound("LANE_CAPACITY", "LANE", l, t, q, "<=", float(lanes.loc[l, "weekly_capacity"]) * dis.lane(l, t, "lane"))
     for c, q in contract_q.items():
         a = apr.loc[ctr.loc[c, "approval_id"]]
         if pd.notna(a.maximum_approved_share):
@@ -283,7 +361,8 @@ def validate(run_dir, data_dir):
               p.regular_capacity_used + p.surge_capacity_used)
         ck.bound("MINIMUM_RUN", "RECIPE", r, t, p.output_quantity, ">=", float(rr.minimum_run_quantity))
         tc = tcap.loc[(r, t)]
-        up = 1 - tc.planned_downtime_fraction
+        up = (1 - tc.planned_downtime_fraction) * dis.recipe(r, rr.node_id, rr.output_material_id, t)
+        group_up = (1 - tc.planned_downtime_fraction) * dis.recipe(r, rr.node_id, None, t)
         if pd.isna(tc.shared_capacity_group_id):
             ck.bound("RECIPE_REGULAR_CAPACITY", "RECIPE", r, t, p.regular_capacity_used, "<=",
                      tc.regular_output_capacity * up)
@@ -291,8 +370,8 @@ def validate(run_dir, data_dir):
                      tc.surge_output_capacity * up)
         else:
             g = group_load.setdefault((tc.shared_capacity_group_id, t),
-                                      {"reg": 0.0, "sur": 0.0, "reg_cap": tc.regular_output_capacity * up,
-                                       "sur_cap": tc.surge_output_capacity * up})
+                                      {"reg": 0.0, "sur": 0.0, "reg_cap": tc.regular_output_capacity * group_up,
+                                       "sur_cap": tc.surge_output_capacity * group_up})
             g["reg"] += tc.shared_capacity_coefficient * p.regular_capacity_used
             g["sur"] += tc.shared_capacity_coefficient * p.surge_capacity_used
         ck.eq("unit_cost", f"{label} yield", p.yield_rate, rr.yield_rate)
@@ -300,17 +379,25 @@ def validate(run_dir, data_dir):
         # transformation value from leg-local facts
         c = conv.loc[(r, t)]
         rate = fx[c.currency, t]
+        node_r = rr.node_id
+
+        def cf(component, c=c, r=r, t=t, node_r=node_r):
+            # conversion-cost impacts only where the row is scenario-sensitive
+            if not bool(c.scenario_sensitive_flag):
+                return 1.0
+            return dis.cost(t, component, lambda i: (i["kind"] == "CONVERSION_COST" and i["target"] in (r, f"{node_r}|{r}"))
+                            or (i["kind"] == "RECIPE" and i["target"] == r) or dis.at_node(i, node_r, None))
         in_value, in_qty = 0.0, 0.0
         for x in inputs[inputs.recipe_id == r].itertuples():
             use = p.output_quantity * x.quantity_per_output / rr.yield_rate
             in_qty += use
             in_value += use * uc[rr.node_id, x.input_material_id, t]
             consumed[rr.node_id, x.input_material_id, t] = consumed.get((rr.node_id, x.input_material_id, t), 0.0) + use
-        conversion = c.variable_conversion_cost_per_output * rate * p.output_quantity
-        setup = c.fixed_setup_cost * rate if bool(rr.setup_required_flag) else 0.0
-        overhead = (c.eligible_overhead_fixed + c.eligible_overhead_variable * p.output_quantity) * rate
+        conversion = c.variable_conversion_cost_per_output * rate * cf("CONVERSION") * p.output_quantity
+        setup = c.fixed_setup_cost * rate * cf("SETUP") if bool(rr.setup_required_flag) else 0.0
+        overhead = (c.eligible_overhead_fixed + c.eligible_overhead_variable * p.output_quantity) * rate * cf("OVERHEAD")
         markup = c.markup_rate * (in_value + conversion + setup + overhead)
-        surge = tc.surge_conversion_premium * rate * p.surge_capacity_used
+        surge = tc.surge_conversion_premium * rate * cf("SURGE") * p.surge_capacity_used
         for name, got, want in [("input quantity", p.input_quantity, in_qty)]:
             ck.eq("quantity", f"{label} {name}", got, want)
         for name, got, want in [("input value", p.input_value_eur, in_value), ("conversion", p.conversion_eur, conversion),
@@ -376,12 +463,17 @@ def validate(run_dir, data_dir):
                 ck.failures.append(f"quantity: {key} receives {src:.6g} that no shipment explains")
             else:
                 s = scap.loc[key]
-                up = 1 - s.planned_downtime_fraction
+                up = (1 - s.planned_downtime_fraction) * dis.source(n, k, t)
                 ck.bound("SOURCE_CAPACITY", "SOURCE", f"{n}|{k}", t, src, "<=",
                          (s.regular_capacity + s.surge_capacity) * up)
                 if src > TOL["quantity"][0]:
                     ck.bound("SOURCE_MINIMUM", "SOURCE", f"{n}|{k}", t, src, ">=", float(s.minimum_supply_quantity))
-                quotes = [prices.loc[(c, t), "unit_price"] * fx[prices.loc[(c, t), "currency"], t]
+                def price_f(c, n=n, k=k, t=t):
+                    if not bool(prices.loc[(c, t), "scenario_sensitive_flag"]):
+                        return 1.0
+                    return dis.cost(t, "EXTERNAL_PURCHASE", lambda i: (i["kind"] == "EXTERNAL_PRICE" and i["target"] == c)
+                                    or dis.at_node(i, n, k))
+                quotes = [prices.loc[(c, t), "unit_price"] * price_f(c) * fx[prices.loc[(c, t), "currency"], t]
                           for c in boundary_sellers[n, k] if (c, t) in prices.index]
                 surge_q = max(0.0, src - s.regular_capacity * up)
                 src_value = src * sum(quotes) / len(quotes) + s.surge_unit_premium * surge_q
@@ -460,7 +552,12 @@ def validate(run_dir, data_dir):
                 ck.eq("value", f"lineage {key}", float(lin.get(key, 0.0)), x.served_value_eur)
 
     # ------------------------------------------------------------------ stages
-    weights = demand["service_weight"].to_dict()
+    # Stage-1 weights under the run's policy (service weight, optional plant priority, class override)
+    sw = (policy or {}).get("objective", {}).get("shortage_weights", {"basis": "SERVICE_WEIGHT"})
+    plant_w = load("plants").set_index("plant_id")["plant_priority_weight"].to_dict()
+    weights = {k: sw.get("priority_class_override", {}).get(r.priority_class, r.service_weight)
+               * (plant_w[k[0]] if sw["basis"] == "SERVICE_WEIGHT_X_PLANT_PRIORITY" else 1.0)
+               for k, r in demand.iterrows()}
     stage1 = sum(weights[k] * (demand.loc[k, "demand_quantity"] - q) for k, q in served_q.items())
     stage2 = served_value + closing_value + totals["ACTIVATION"] + totals["HOLDING"]
 
