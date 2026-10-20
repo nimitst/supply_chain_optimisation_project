@@ -54,6 +54,8 @@ import jsonschema
 
 import pandas as pd
 import pyomo.environ as pyo
+
+from capstone.model.impacts import Impacts
 from pyomo.contrib.appsi.base import TerminationCondition as TC
 from pyomo.contrib.appsi.solvers import Highs
 
@@ -142,6 +144,12 @@ def load_data(source, policy=None):
     materials = load("materials").set_index("material_id")
     incoterms = load("incoterm_rules").set_index("incoterm_code")
 
+    # Disruption impacts of the dataset's scenario (none for BASE): they change capacity,
+    # lanes, costs and demand per period. Applied below, where each table is read.
+    impacts = Impacts(load("disruption_impacts"), load("disruption_scenarios"), nodes,
+                      load("supplier_organisations").set_index("supplier_id"), periods)
+    d["impacts"] = impacts.summary()
+
     # ---- FX: EUR per unit of currency, per period (EUR is always 1) ----
     fx = {(r.currency, r.period_id): r.eur_per_currency_unit for r in load("fx_rates").itertuples()}
     for t in periods:
@@ -161,10 +169,20 @@ def load_data(source, policy=None):
                      right_on=["origin_node_id", "destination_node_id"]))
     # Indexed by (contract, lane): routes.loc[("CTR-00016", "LANE-00013"), "lead_weeks"]
     routes = routes.set_index(["contract_id", "lane_id"], drop=False)
-    # Lead time in whole weeks: ceil((handling + transit) / 7). Assumption from the fixture,
-    # confirmed: it reproduces every BASE reference pool balance with zero residual.
-    routes["lead_weeks"] = [math.ceil((h + t) / 7) for h, t in
-                            zip(routes["contract_handling_days"], routes["base_transit_days"])]
+    # Lane capacity, transit and freight per dispatch period, after impacts
+    d["lane_period"] = {}
+    for ln in lanes.itertuples():
+        for t in periods:
+            cap_f, transit_f, cost_f = impacts.lane(ln.lane_id, t)
+            d["lane_period"][ln.lane_id, t] = {
+                "capacity": ln.weekly_capacity * cap_f, "transit_days": ln.base_transit_days * transit_f,
+                "freight": ln.variable_freight_cost_per_unit * cost_f["FREIGHT"],
+                "fixed": ln.fixed_shipment_cost * cost_f["FIXED_SHIPMENT"]}
+
+    def lead_weeks(c, l, t):
+        # whole weeks: ceil((handling + transit days) / 7). Assumption from the fixture, confirmed:
+        # it reproduces every BASE reference pool balance with zero residual.
+        return math.ceil((routes.loc[(c, l), "contract_handling_days"] + d["lane_period"][l, t]["transit_days"]) / 7)
     for flag, col in [("pays_freight", "buyer_pays_main_carriage"), ("pays_insurance", "buyer_pays_insurance"),
                       ("pays_duty", "buyer_pays_import_duty")]:
         routes[flag] = routes["incoterm_code"].map(incoterms[col]).astype(bool)
@@ -180,10 +198,10 @@ def load_data(source, policy=None):
         (c, l, t) for (c, l), a in routes.iterrows() for i, t in enumerate(periods)
         if in_window(t, a.valid_from_period, a.valid_to_period)
         and in_window(t, a.effective_from_period, a.effective_to_period)
-        and i + a.lead_weeks < len(periods)
+        and d["lane_period"][l, t]["capacity"] > 0
+        and i + lead_weeks(c, l, t) < len(periods)
     ]
-    d["arrival"] = {(c, l, t): periods[index[t] + routes.loc[(c, l), "lead_weeks"]]
-                    for (c, l, t) in d["ship_slots"]}
+    d["arrival"] = {(c, l, t): periods[index[t] + lead_weeks(c, l, t)] for (c, l, t) in d["ship_slots"]}
 
     # Duty rate and basis per (route, dispatch period): origin country + destination
     # country + material family, with the rule's period window.
@@ -203,9 +221,13 @@ def load_data(source, policy=None):
 
     # External prices in EUR per (contract, period), converted with the price's own currency.
     prices = load("external_source_prices")
-    d["price_eur"] = {(r.contract_id, r.period_id): r.unit_price * fx[r.currency, r.period_id]
-                      for r in prices.itertuples()}
-    d["price_local"] = {(r.contract_id, r.period_id): (r.unit_price, r.currency) for r in prices.itertuples()}
+    seller_of = dict(zip(routes["contract_id"], routes["seller_node_id"]))
+    price_local = {(r.contract_id, r.period_id):
+                   (r.unit_price * impacts.price(r.contract_id, seller_of.get(r.contract_id), r.material_id,
+                                                 r.period_id, bool(r.scenario_sensitive_flag)), r.currency)
+                   for r in prices.itertuples()}
+    d["price_local"] = price_local
+    d["price_eur"] = {k: price * fx[cur, k[1]] for k, (price, cur) in price_local.items()}
 
     # Activation cost per contract in EUR at the P01 rate (ASSUMPTION: the relationship is
     # committed at P01, when the whole horizon is known).
@@ -226,7 +248,7 @@ def load_data(source, policy=None):
     for r in load("source_capacity").itertuples():
         key = (r.node_id, r.material_id)
         quotes = [d["price_eur"][c, r.period_id] for c in sellers.get(key, []) if (c, r.period_id) in d["price_eur"]]
-        up = 1 - r.planned_downtime_fraction
+        up = (1 - r.planned_downtime_fraction) * impacts.source_capacity(r.node_id, r.material_id, r.period_id)
         if quotes and (r.regular_capacity + r.surge_capacity) * up > 0:
             d["source"][r.node_id, r.material_id, r.period_id] = {
                 "regular": r.regular_capacity * up, "surge": r.surge_capacity * up,
@@ -251,27 +273,33 @@ def load_data(source, policy=None):
         rec = recipes.loc[rid]
         if not in_window(t, rec.effective_from_period, rec.effective_to_period):
             continue
-        up = 1 - r.planned_downtime_fraction
+        impact = impacts.recipe_capacity(rid, rec.node_id, rec.output_material_id, t)
+        up = (1 - r.planned_downtime_fraction) * impact
         c = conv[rid, t]
         rate = fx[c.currency, t]
+        sensitive = bool(c.scenario_sensitive_flag)
+        cost_f = {comp: impacts.conversion(rid, rec.node_id, t, comp, sensitive)
+                  for comp in ("CONVERSION", "SETUP", "OVERHEAD", "SURGE")}
         grouped = isinstance(r.shared_capacity_group_id, str)
         d["prod"][rid, t] = {
             "regular": r.regular_output_capacity * up, "surge": r.surge_output_capacity * up,
             "group": r.shared_capacity_group_id if grouped else None,
             "coefficient": r.shared_capacity_coefficient if grouped else 1.0,
-            "conversion": c.variable_conversion_cost_per_output * rate,
+            "conversion": c.variable_conversion_cost_per_output * rate * cost_f["CONVERSION"],
             # Setup only exists when the recipe needs activation (setup_required_flag)
-            "setup": c.fixed_setup_cost * rate if bool(rec.setup_required_flag) else 0.0,
-            "overhead_fixed": c.eligible_overhead_fixed * rate,
-            "overhead_variable": c.eligible_overhead_variable * rate,
+            "setup": c.fixed_setup_cost * rate * cost_f["SETUP"] if bool(rec.setup_required_flag) else 0.0,
+            "overhead_fixed": c.eligible_overhead_fixed * rate * cost_f["OVERHEAD"],
+            "overhead_variable": c.eligible_overhead_variable * rate * cost_f["OVERHEAD"],
             "markup": c.markup_rate,
-            "surge_premium": r.surge_conversion_premium * rate,   # ASSUMPTION: conversion currency
+            "surge_premium": r.surge_conversion_premium * rate * cost_f["SURGE"],   # ASSUMPTION: conversion currency
             "currency": c.currency,
         }
         if grouped:
+            # the shared budget scales with impacts on the whole node (not material-specific ones)
+            group_up = (1 - r.planned_downtime_fraction) * impacts.recipe_capacity(rid, rec.node_id, None, t)
             g = d["groups"].setdefault((r.shared_capacity_group_id, t),
-                                       {"regular": r.regular_output_capacity * up,
-                                        "surge": r.surge_output_capacity * up, "members": {}})
+                                       {"regular": r.regular_output_capacity * group_up,
+                                        "surge": r.surge_output_capacity * group_up, "members": {}})
             g["members"][rid] = r.shared_capacity_coefficient
     # A recipe whose own capacity (or whose group's) is zero can't run
     d["prod"] = {k: p for k, p in d["prod"].items()
@@ -312,7 +340,8 @@ def load_data(source, policy=None):
     # ---- Demand ----
     dem = load("terminal_demand")
     dem = dem[dem["demand_quantity"] > 0]
-    d["demand"] = {(r.plant_id, r.material_id, r.period_id): r.demand_quantity for r in dem.itertuples()}
+    d["demand"] = {(r.plant_id, r.material_id, r.period_id):
+                   r.demand_quantity * impacts.demand(r.plant_id, r.material_id, r.period_id) for r in dem.itertuples()}
     # Stage-1 shortage weights under the policy
     sw = policy["objective"]["shortage_weights"]
     plant_weight = load("plants").set_index("plant_id")["plant_priority_weight"].to_dict()
@@ -386,7 +415,7 @@ def build_model(d, unit_value_estimate):
 
     # ---------------- variables (all bounded, CAP-M-005) ----------------
     m.lots = pyo.Var(m.SHIP, domain=pyo.NonNegativeIntegers,
-                     bounds=lambda m, c, l, t: (0, routes.loc[(c, l), "weekly_capacity"] // multiple(c, l)))
+                     bounds=lambda m, c, l, t: (0, d["lane_period"][l, t]["capacity"] // multiple(c, l)))
     m.use = pyo.Var(m.SHIP, domain=pyo.Binary)
     m.contract_on = pyo.Var(m.CONTRACTS, domain=pyo.Binary)
     m.reg = pyo.Var(m.PROD, bounds=lambda m, r, t: (0, d["prod"][r, t]["regular"]))
@@ -418,7 +447,7 @@ def build_model(d, unit_value_estimate):
 
     @m.Constraint(m.SHIP)
     def order_switch(m, c, l, t):
-        return m.qty[c, l, t] <= routes.loc[(c, l), "weekly_capacity"] * m.use[c, l, t]
+        return m.qty[c, l, t] <= d["lane_period"][l, t]["capacity"] * m.use[c, l, t]
 
     @m.Constraint(m.SHIP)
     def contract_activation(m, c, l, t):
@@ -434,7 +463,7 @@ def build_model(d, unit_value_estimate):
         # weekly lane capacity is shared by every contract/material using the lane
         if len(lane_period[l, t]) == 1:
             return pyo.Constraint.Skip       # already enforced by order_switch
-        cap = routes.loc[lane_period[l, t][0][:2], "weekly_capacity"]
+        cap = d["lane_period"][l, t]["capacity"]
         return sum(m.qty[s] for s in lane_period[l, t]) <= cap
 
     # Approval share cap over the horizon: this contract's receipts <= share x every
@@ -531,11 +560,11 @@ def build_model(d, unit_value_estimate):
             r = routes.loc[(c, l)]
             q = m.qty[c, l, t]
             rate = fx[r.freight_currency, t]
-            freight = r.pays_freight * r.variable_freight_cost_per_unit * rate * q
+            freight = r.pays_freight * d["lane_period"][l, t]["freight"] * rate * q
             goods = est.get((r.seller_node_id, r.material_id), 0.0) * q
             duty_rate, basis = d["duty"][c, l, t]
             cost += freight
-            cost += r.pays_freight * r.fixed_shipment_cost * rate * m.use[c, l, t]
+            cost += r.pays_freight * d["lane_period"][l, t]["fixed"] * rate * m.use[c, l, t]
             cost += r.fixed_order_cost * fx[r.currency, t] * m.use[c, l, t]
             cost += r.pays_insurance * r.insurance_rate_pct_of_goods * goods
             cost += r.pays_duty * duty_rate * (goods + (freight if basis == "GOODS_PLUS_FREIGHT" else 0))
@@ -609,14 +638,24 @@ def _solve(m, time_limit, mip_gap, warmstart=False):
 
 
 def solve_lexicographic(m, time_limit=120, mip_gap=1e-4, stage1_lock=1e-5, stage2_rel_lock=1e-7,
-                        stage3=True):
+                        stage3=True, stage1_time_limit=None, known_stage1=None):
     """Stage 1, lock it; stage 2, lock it; stage 3. Returns a StageResult per stage.
 
     A stage that hits the time limit with an incumbent is kept and labelled
-    feasible_time_limited, never presented as optimal.
+    feasible_time_limited, never presented as optimal. Stage 1 (service) can have its own,
+    longer time limit; `known_stage1` (a StageResult from an earlier solve of the same
+    data) skips re-solving it, since the best shortage doesn't depend on cost estimates.
     """
     results = []
-    status, raw, obj, bound, sec = _solve(m, time_limit, mip_gap)
+    if known_stage1 is not None:
+        results.append(StageResult(known_stage1.name, known_stage1.status, known_stage1.raw,
+                                   known_stage1.objective, known_stage1.bound, 0.0))
+        best_shortage = known_stage1.objective
+        m.stage1.deactivate()
+        m.lock_stage1 = pyo.Constraint(expr=m.weighted_shortage <= best_shortage + stage1_lock)
+        m.stage2.activate()
+        return _solve_stages_2_3(m, results, time_limit, mip_gap, stage2_rel_lock, stage3)
+    status, raw, obj, bound, sec = _solve(m, stage1_time_limit or time_limit, mip_gap)
     results.append(StageResult("WEIGHTED_SHORTAGE", status, raw, obj, bound, sec))
     if status in ("infeasible", "solver_failed"):
         return results
@@ -625,6 +664,10 @@ def solve_lexicographic(m, time_limit=120, mip_gap=1e-4, stage1_lock=1e-5, stage
     m.lock_stage1 = pyo.Constraint(expr=m.weighted_shortage <= best_shortage + stage1_lock)
 
     m.stage2.activate()
+    return _solve_stages_2_3(m, results, time_limit, mip_gap, stage2_rel_lock, stage3)
+
+
+def _solve_stages_2_3(m, results, time_limit, mip_gap, stage2_rel_lock, stage3):
     status, raw, obj, bound, sec = _solve(m, time_limit, mip_gap)
     results.append(StageResult("REALISED_COST_PROXY", status, raw, obj, bound, sec))
     if status in ("infeasible", "solver_failed"):
@@ -751,7 +794,7 @@ def build_value_model(d, q):
     @v.Expression(v.SHIP)
     def freight(v, c, l, t):
         r = routes.loc[(c, l)]
-        return r.pays_freight * r.variable_freight_cost_per_unit * fx[r.freight_currency, t] * q["ship"][c, l, t]
+        return r.pays_freight * d["lane_period"][l, t]["freight"] * fx[r.freight_currency, t] * q["ship"][c, l, t]
 
     @v.Expression(v.SHIP)
     def insurance(v, c, l, t):
@@ -767,7 +810,7 @@ def build_value_model(d, q):
     @v.Expression(v.SHIP)
     def fixed_shipment(v, c, l, t):
         r = routes.loc[(c, l)]
-        return r.pays_freight * r.fixed_shipment_cost * fx[r.freight_currency, t]
+        return r.pays_freight * d["lane_period"][l, t]["fixed"] * fx[r.freight_currency, t]
 
     @v.Expression(v.SHIP)
     def fixed_order(v, c, l, t):
@@ -975,16 +1018,23 @@ def evaluate(d, q):
     return v, totals, stage2
 
 
-def run(source, iterations=3, time_limit=120, mip_gap=1e-4, log=print, policy=None):
+def run(source, iterations=3, time_limit=120, mip_gap=1e-4, log=print, policy=None, stage1_time_limit=600):
     start = time.time()
     d = load_data(source, policy)
     est = initial_estimate(d)
     best = None
     history = []
+    stage1 = None              # solved once (iteration 1), then reused
     for i in range(iterations):
         m = build_model(d, est)
         stages = solve_lexicographic(m, time_limit=time_limit, mip_gap=mip_gap, stage1_lock=1e-8,
-                                     stage2_rel_lock=d["policy_config"]["objective"]["stage_2_lock_relative"])
+                                     stage2_rel_lock=d["policy_config"]["objective"]["stage_2_lock_relative"],
+                                     stage1_time_limit=stage1_time_limit, known_stage1=stage1)
+        if stage1 is None and stages and stages[0].status not in ("infeasible", "solver_failed"):
+            stage1 = stages[0]
+            if stage1.status != "optimal":
+                log(f"stage 1 stopped at its {stage1_time_limit:.0f}s limit: weighted shortage {stage1.objective:.4f}, "
+                    f"bound {stage1.bound}; the shortage is NOT proven minimal")
         if not any(s.status in ("infeasible", "solver_failed") for s in stages):
             polished = polish(m, d["policy_config"]["objective"]["stage_2_lock_relative"])
             if any(s.status != "optimal" for s in polished):
@@ -996,13 +1046,13 @@ def run(source, iterations=3, time_limit=120, mip_gap=1e-4, log=print, policy=No
             break
         q = fixed_plan(d, m)
         v, totals, stage2 = evaluate(d, q)
-        stage1 = sum(d["weight"][i] * (d["demand"][i] - q["serve"][i]) for i in d["demand"])
+        shortage = sum(d["weight"][i] * (d["demand"][i] - q["serve"][i]) for i in d["demand"])
         history.append({"iteration": i + 1, "proxy": pyo.value(m.realised_cost), "stage2": stage2,
                         "stages": [(s.name, s.status, s.objective, s.bound, round(s.seconds, 1)) for s in stages]})
-        log(f"iteration {i + 1}: shortage {stage1:.6f}  stage 2 {stage2:,.2f}  "
+        log(f"iteration {i + 1}: shortage {shortage:.6f}  stage 2 {stage2:,.2f}  "
             f"(proxy {pyo.value(m.realised_cost):,.2f})  {[(s.name, s.status) for s in stages]}")
         if best is None or stage2 < best.stage2 - 1e-6:
-            best = Run(d, q, v, stages, stage1, stage2, pyo.value(m.tiebreak), totals)
+            best = Run(d, q, v, stages, shortage, stage2, pyo.value(m.tiebreak), totals)
         est = update_estimate(d, q, v, est)
     best.iterations = history
     best.seconds = time.time() - start

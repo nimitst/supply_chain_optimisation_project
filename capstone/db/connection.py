@@ -20,5 +20,7 @@ def database_url():
     raise RuntimeError(f"{ENV_VAR} is not set: add it to .env in the repository root")
 
 
-def connect():
-    return psycopg.connect(database_url())
+def connect(autocommit=False):
+    """autocommit=True for long-lived processes (the worker): each `with conn.transaction()`
+    then commits on its own, and a plain read never leaves a transaction open."""
+    return psycopg.connect(database_url(), autocommit=autocommit)
