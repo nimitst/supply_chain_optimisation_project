@@ -10,3 +10,6 @@ FIXTURE_INPUTS = REPO_ROOT / "data" / "miniature_fixture" / "inputs"
 FIXTURE_CONTROL_TOTALS = (REPO_ROOT / "data" / "miniature_fixture"
                           / "expected_reconciliation" / "fixture_control_totals.csv")
 DATASETS = REPO_ROOT / "data" / "datasets"
+
+# The pack's written guides (DATA_DICTIONARY.md, COST_POLICY.md, ...), moved into briefs/
+BRIEFS = REPO_ROOT / "briefs"
