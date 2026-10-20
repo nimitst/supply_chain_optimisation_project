@@ -156,6 +156,17 @@ def validate(run_dir, data_dir):
     inc = load("incoterm_rules").set_index("incoterm_code")
     apr = load("material_flow_approvals").set_index("approval_id")
     ctr = load("supply_contracts").set_index("contract_id")
+
+    # The run's policy: approved exceptions change eligibility, and a resilience lever can
+    # make SOFT safety stock binding. Read from the run's own inputs, never from the model.
+    policy_path = run_dir / "inputs" / "policy_configuration.json"
+    policy = json.loads(policy_path.read_text())["content"] if policy_path.exists() else None
+    for e in (policy or {}).get("exceptions", []):
+        table = apr if e["master"] == "material_flow_approvals" else ctr
+        value = table.at[e["business_key"], e["field"]]
+        if (None if pd.isna(value) else value) != e["original_value"]:
+            ck.failures.append(f"bound: exception {e['exception_id']} original value doesn't match the input data")
+        table.at[e["business_key"], e["field"]] = e["effective_value"]
     ctr_by_apr = {r.approval_id: c for c, r in ctr.iterrows()}
     lanes = load("shipping_lanes").set_index("lane_id")
     rec = load("transformation_recipes").set_index("recipe_id")
@@ -398,8 +409,12 @@ def validate(run_dir, data_dir):
         cap = p.maximum_storage_quantity if bool(p.allow_inventory_flag) else 0.0
         ck.bound("STORAGE_CAPACITY", "POOL", f"{n}|{k}", t, x.closing_quantity, "<=", float(cap))
         if p.safety_stock_quantity > 0:
+            res = (policy or {}).get("resilience", {})
+            enforced_soft = (p.safety_stock_treatment == "SOFT" and "SOFT" in res.get("enforce_safety_stock", [])
+                             and t >= res.get("soft_safety_stock_from_period", "P99"))
+            target = p.safety_stock_quantity * (res.get("safety_stock_multiplier", 1.0) if enforced_soft else 1.0)
             ck.bound(f"SAFETY_STOCK_{p.safety_stock_treatment}", "POOL", f"{n}|{k}", t, x.closing_quantity, ">=",
-                     float(p.safety_stock_quantity), hard=p.safety_stock_treatment == "HARD")
+                     float(target), hard=p.safety_stock_treatment == "HARD" or enforced_soft)
         prev_close[n, k] = (x.closing_quantity, x.closing_value_eur)
     totals["EXTERNAL_PURCHASE"] = source_value_total
     totals["SURGE"] = totals.get("SURGE", 0.0) + surge_source_total

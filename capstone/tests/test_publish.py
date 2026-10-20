@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 import pytest
 
 from capstone.paths import DATASETS, REPO_ROOT
+from capstone.tests.conftest import grant_test_roles
 
 psycopg = pytest.importorskip("psycopg")
 import jsonschema  # noqa: E402
@@ -40,6 +41,7 @@ def setup_conn():
 @pytest.fixture()
 def conn(setup_conn):
     with setup_conn.transaction(force_rollback=True):
+        grant_test_roles(setup_conn)
         yield setup_conn
 
 
@@ -97,6 +99,8 @@ def test_model_inputs_from_published_version_match_csv(conn):
 # ---------------------------------------------------------------- atomic and immutable
 def test_invalid_selection_publishes_nothing(conn):
     # a record with a broken reference, inserted behind the application's back
+    count = "SELECT count(*) FROM master.published_version WHERE lineage_id = 'BASE'"
+    before = conn.execute(count).fetchone()[0]
     c = contract(conn)
     bad = {**c["content"], "contract_id": "CTR-99999", "approval_id": "APR-99999"}
     conn.execute("INSERT INTO master.record_version (lineage_id, master_name, business_key, content, content_hash,"
@@ -105,7 +109,7 @@ def test_invalid_selection_publishes_nothing(conn):
                  (json.dumps(bad), c["effective"]))
     with pytest.raises(mr.ValidationFailed, match="APR-99999"):
         pb.publish(conn, "BASE", "a", "should fail")
-    assert conn.execute("SELECT count(*) FROM master.published_version WHERE lineage_id = 'BASE'").fetchone()[0] == 0
+    assert conn.execute(count).fetchone()[0] == before
 
 
 def test_database_rejects_changing_a_published_version(conn):
