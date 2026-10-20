@@ -1,0 +1,13 @@
+{
+  "dataset_version_id": "BASE@v1",
+  "parent_dataset_version_id": null,
+  "source_package_id": "BASE",
+  "published_at": "2026-10-20T11:13:57.003532+01:00",
+  "published_by": "nimit",
+  "purpose": "BASE benchmark reproduction",
+  "validation_state": "VALID",
+  "logical_master_count": 25,
+  "resolved_record_version_count": 5564,
+  "resolved_record_versions_hash": "a04139cb143a66b5e36673ebbadc089b2ba58221426035718393156e7e5beb7e",
+  "dataset_content_hash": "0d790d0b66b18e84814c2d170859476bea360095505343cdaf40f100ecc03e0e"
+}
