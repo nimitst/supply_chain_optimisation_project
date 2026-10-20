@@ -1,8 +1,9 @@
 # CAP-001 work
 
 Everything built for the capstone lives in this folder. The supplied candidate
-pack (the `.md` guides, `data/`, `schemas/`, `reference/`) stays untouched in the
-repository root.
+pack stays unchanged in the repository root: `data/`, `schemas/` and `reference/`,
+with the `.md` guides moved as-is into `briefs/`. `CHECKSUMS.sha256` still lists the
+guides by their original root paths.
 
 ```
 capstone/
@@ -62,8 +63,38 @@ dataset from PostgreSQL instead of the CSV folder).
    manifest first, and loading it again does nothing. `raw.source_file` keeps the
    original bytes and SHA-256 of every CSV.
 
-`capstone/db/raw.py` is the raw source evidence only. Versioned master records and
-published dataset versions (CAP-D-003..D-011) are still to be built on top of it.
+4. Create the versioned master-record tables and import the packages as first versions:
+   ```bash
+   python -m capstone.db.migrate          # applies capstone/db/migrations/*.sql once each
+   python -m capstone.db.masters          # all loaded packages (or name them)
+   ```
+
+### Versioned master records (CAP-D-003 .. D-008)
+
+`master.record_version` holds every version of every record of all 25 masters. The
+business fields are JSONB (`content`). Each row also stores the business key,
+effective interval `[from, to)`, recorded and superseded audit timestamps, active
+flag, predecessor, actor, reason, source package and content hash. A dataset reality
+(BASE, SCN-01, ...) is a `lineage_id`.
+
+| Guarantee | Enforced by |
+|---|---|
+| no two current versions of a record overlap in business time | PostgreSQL `EXCLUDE` constraint |
+| history is append-only (no edit, no delete) | PostgreSQL trigger |
+| stale or conflicting writes are rejected | conditional `UPDATE ... WHERE superseded_at IS NULL` |
+| content matches the pack's `schemas/raw_data` | `jsonschema`, before every insert |
+| foreign keys point at existing records | `capstone/db/masters.py`, from `DATA_DICTIONARY.md` |
+| every change has an actor and a reason | `capstone/db/masters.py` |
+
+`capstone/db/masters.py` provides `import_package`, `create`, `update`
+(optionally from an effective date), `end_date`, `retire`, the `current` / `as_of`
+(bitemporal) / `history` reads, `export_versions` (the
+`master_record_versions.csv` evidence) and `MasterLineage`, a model data source.
+
+Business time defaults to the start of the planning horizon (P01, 2027-01-04), not
+today, because the datasets describe 2027 planning weeks. ASSUMPTION: a solve reads
+the masters as valid at the horizon start. Changes that vary across periods belong in
+the period fields of the content (for example capacity rows per period).
 
 ## The BASE method (what to say in the defence)
 
