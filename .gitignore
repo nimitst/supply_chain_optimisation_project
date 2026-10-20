@@ -2,3 +2,6 @@ __pycache__/
 .pytest_cache/
 .venv/
 .env
+
+# solve-run output; runs already committed as evidence stay tracked
+capstone/artifacts/*

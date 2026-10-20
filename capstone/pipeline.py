@@ -38,9 +38,10 @@ def git_commit():
 
 
 def main(dataset="BASE", time_limit=120, iterations=3, mip_gap=1e-4, purpose="BASE benchmark reproduction",
-         from_db=False, version=None, policy_id=None, actor=None):
+         stage1_time_limit=600,
+         from_db=False, version=None, policy_id=None, actor=None, run_id=None, log=print):
     started = datetime.now(timezone.utc)
-    run_id = f"RUN-{(version or dataset).replace('@', '-')}-{started:%Y%m%dT%H%M%SZ}"
+    run_id = run_id or f"RUN-{(version or dataset).replace('@', '-')}-{started:%Y%m%dT%H%M%SZ}"
     run_dir = ARTIFACTS / run_id
     folder = DATASETS / dataset / "data"      # what the validator re-reads
     conn = connect() if (version or policy_id or actor) else None
@@ -75,10 +76,13 @@ def main(dataset="BASE", time_limit=120, iterations=3, mip_gap=1e-4, purpose="BA
     if ident["manifest_hash_mismatches"]:
         raise SystemExit(f"Input files differ from the package manifest: {ident['manifest_hash_mismatches']}")
 
-    method = {"iterations": iterations, "time_limit_seconds": time_limit, "mip_gap": mip_gap, "solver": "HiGHS"}
+    method = {"iterations": iterations, "time_limit_seconds": time_limit, "stage1_time_limit_seconds": stage1_time_limit,
+              "mip_gap": mip_gap, "solver": "HiGHS"}
 
     print(f"{run_id}: solving {ident['dataset_version_id']} ...")
-    r = network_model.run(source, iterations=iterations, time_limit=time_limit, mip_gap=mip_gap, policy=policy_content)
+    r = network_model.run(source, iterations=iterations, time_limit=time_limit, mip_gap=mip_gap, policy=policy_content,
+                          stage1_time_limit=stage1_time_limit,
+                          log=log)
     completed = datetime.now(timezone.utc)
 
     dsv = ident["dataset_version_id"]
@@ -96,7 +100,8 @@ def main(dataset="BASE", time_limit=120, iterations=3, mip_gap=1e-4, purpose="BA
         "policy_configuration_id": policy_id,
         "policy_configuration_hash": policy_hash,
         "method_configuration_hash": writer.sha256_text(json.dumps(method, sort_keys=True)),
-        "solver_options_hash": writer.sha256_text(json.dumps({"time_limit": time_limit, "mip_gap": mip_gap})),
+        "solver_options_hash": writer.sha256_text(json.dumps({"time_limit": time_limit, "mip_gap": mip_gap,
+                                                              "stage1_time_limit": stage1_time_limit})),
         "solver_version": highspy.Highs().version(),
         "git_commit": git_commit(),
         "run_purpose": purpose,
@@ -147,7 +152,12 @@ def main(dataset="BASE", time_limit=120, iterations=3, mip_gap=1e-4, purpose="BA
         print(f"Benchmark: stage 2 {extra['stage_2_value_cost_eur']:,.2f} vs ceiling {bench['ceiling']:,.2f} "
               f"(reference {bench['reference']:,.2f}) -> "
               f"{'PASS' if bench['stage2_pass'] and summary['reconciliation_pass_flag'] else 'FAIL'}")
-    return run_dir, extra, bench
+    return {"run_id": run_id, "run_dir": run_dir, "status": meta["status"], "stage_1_status": r.stages[0].status,
+            "method_classification": meta["formulation_classification"],
+            "stage_1_shortage": extra["stage_1_weighted_shortage"], "stage_2_value_cost": extra["stage_2_value_cost_eur"],
+            "validation_pass": bool(summary["reconciliation_pass_flag"] and not schema_errors),
+            "benchmark_pass": (bool(bench["stage2_pass"] and summary["reconciliation_pass_flag"]) if bench else None),
+            "failures": extra["failures"][:10], "schema_errors": schema_errors}
 
 
 def write_exceptions(r, run_dir, run_id, policy_id):
@@ -207,10 +217,12 @@ if __name__ == "__main__":
     p.add_argument("--time-limit", type=float, default=120)
     p.add_argument("--iterations", type=int, default=3)
     p.add_argument("--mip-gap", type=float, default=1e-4)
+    p.add_argument("--stage1-time-limit", type=float, default=600, help="seconds for stage 1 (service)")
     p.add_argument("--from-db", action="store_true", help="read the dataset from PostgreSQL (raw schema)")
     p.add_argument("--version", help="solve a published dataset version, e.g. BASE@v1 (CAP-D-011)")
     p.add_argument("--policy", help="stored policy configuration, e.g. DEFAULT@v1 (default: the policy file)")
     p.add_argument("--actor", help="who is launching the solve (needs PLANNER)")
     a = p.parse_args()
-    main(a.dataset, a.time_limit, a.iterations, a.mip_gap, from_db=a.from_db, version=a.version,
+    main(a.dataset, a.time_limit, a.iterations, a.mip_gap, stage1_time_limit=a.stage1_time_limit, from_db=a.from_db,
+         version=a.version,
          policy_id=a.policy, actor=a.actor)
