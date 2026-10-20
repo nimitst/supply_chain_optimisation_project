@@ -43,10 +43,14 @@ heuristic: no global optimality is claimed (CAP-M-006/007).
 
 Run from the repository root:  python -m capstone.model.network_model [DATASET]
 """
+import json
 import math
 import sys
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
+
+import jsonschema
 
 import pandas as pd
 import pyomo.environ as pyo
@@ -54,6 +58,9 @@ from pyomo.contrib.appsi.base import TerminationCondition as TC
 from pyomo.contrib.appsi.solvers import Highs
 
 from capstone.paths import DATASETS
+
+POLICY_FILE = Path(__file__).resolve().parents[1] / "config" / "policy_configuration.json"
+POLICY_SCHEMA = POLICY_FILE.with_name("policy.schema.json")
 
 EPS = 1e-9            # anything smaller is treated as zero
 VALUE_BOUND = 1e9     # EUR; finite bound on every value variable (CAP-M-005)
@@ -65,20 +72,67 @@ def in_window(t, start, end):
 
 
 # =============================================================================
+# Policy configuration (CAP-F-014..F-017)
+# =============================================================================
+class PolicyError(ValueError):
+    pass
+
+
+def default_policy():
+    return json.loads(POLICY_FILE.read_text())
+
+
+def check_policy(policy):
+    errors = [f"{list(e.path)}: {e.message}" for e in
+              jsonschema.Draft202012Validator(json.loads(POLICY_SCHEMA.read_text())).iter_errors(policy)]
+    if errors:
+        raise PolicyError("; ".join(errors))
+    return policy
+
+
+def apply_exceptions(policy, contracts, approvals):
+    """Overlay the policy's approved eligibility exceptions on the dataset (CAP-F-017).
+
+    Each exception names the field's original value. If the dataset no longer holds that
+    value, the exception was approved against different facts, so the run is refused
+    rather than silently applying it. Returns the overlaid tables and what was applied.
+    """
+    tables = {"supply_contracts": (contracts.set_index("contract_id", drop=False), "contract_id"),
+              "material_flow_approvals": (approvals.set_index("approval_id", drop=False), "approval_id")}
+    applied = []
+    for e in policy["exceptions"]:
+        df, _key = tables[e["master"]]
+        if e["business_key"] not in df.index or e["field"] not in df.columns:
+            raise PolicyError(f"{e['exception_id']}: {e['master']} {e['business_key']}.{e['field']} doesn't exist")
+        current = df.at[e["business_key"], e["field"]]
+        current = current.item() if hasattr(current, "item") else current
+        current = None if pd.isna(current) else current          # a blank field is JSON null
+        if current != e["original_value"]:
+            raise PolicyError(f"{e['exception_id']}: {e['business_key']}.{e['field']} is {current!r} in this dataset, "
+                              f"not the approved original {e['original_value']!r}; the exception is stale")
+        df.at[e["business_key"], e["field"]] = e["effective_value"]
+        applied.append({**e, "dataset_value": current})
+    return (tables["supply_contracts"][0].reset_index(drop=True),
+            tables["material_flow_approvals"][0].reset_index(drop=True), applied)
+
+
+# =============================================================================
 # Data
 # =============================================================================
-def load_data(source):
-    """Read one complete dataset into plain Python dicts.
+def load_data(source, policy=None):
+    """Read one complete dataset into plain Python dicts, under a policy configuration.
 
     `source` is either a folder of the 25 CSVs, or anything with a .read(table) method
-    returning a DataFrame, e.g. capstone.db.raw.RawPackage("BASE") for PostgreSQL.
+    returning a DataFrame, e.g. capstone.db.publish.PublishedVersion("BASE@v1").
+    `policy` defaults to capstone/config/policy_configuration.json.
     """
+    policy = check_policy(policy or default_policy())
     def load(table):
         if hasattr(source, "read"):
             return source.read(table)
         return pd.read_csv(source / f"{table}.csv")
 
-    d = {"source": source}
+    d = {"source": source, "policy_config": policy}
     cal = load("planning_calendar").sort_values("period_number")
     periods = cal["period_id"].tolist()
     d["periods"] = periods
@@ -95,8 +149,8 @@ def load_data(source):
     d["fx"] = fx
 
     # ---- Routes: contract -> approval -> every active lane between seller and buyer ----
-    contracts = load("supply_contracts")
-    approvals = load("material_flow_approvals")
+    contracts, approvals, d["exceptions_applied"] = apply_exceptions(
+        policy, load("supply_contracts"), load("material_flow_approvals"))
     lanes = load("shipping_lanes")
     contracts = contracts[contracts["active_flag"].astype(bool)
                           & contracts["incoterm_code"].map(incoterms["active_flag"]).fillna(False).astype(bool)]
@@ -238,6 +292,17 @@ def load_data(source):
     d["holding"] = pol["holding_cost_eur_per_unit_week"].to_dict()
     d["hard_safety"] = {k: r.safety_stock_quantity for k, r in pol.iterrows()
                         if r.safety_stock_treatment == "HARD" and r.safety_stock_quantity > 0}
+    # Safety-stock floor per (node, material, period). HARD applies from P01 (it's in the
+    # data); SOFT only when the policy's resilience lever enforces it, from its start period.
+    res = policy["resilience"]
+    d["safety_floor"] = {}
+    for (n, k), r in pol.iterrows():
+        if r.safety_stock_treatment in res["enforce_safety_stock"] and r.safety_stock_quantity > 0:
+            start = periods[0] if r.safety_stock_treatment == "HARD" else res["soft_safety_stock_from_period"]
+            for t in periods:
+                if t >= start:
+                    d["safety_floor"][n, k, t] = r.safety_stock_quantity * (
+                        1.0 if r.safety_stock_treatment == "HARD" else res["safety_stock_multiplier"])
 
     opening = load("opening_inventory")
     d["opening"] = {(r.node_id, r.material_id): r.usable_quantity for r in opening.itertuples()}
@@ -248,7 +313,14 @@ def load_data(source):
     dem = load("terminal_demand")
     dem = dem[dem["demand_quantity"] > 0]
     d["demand"] = {(r.plant_id, r.material_id, r.period_id): r.demand_quantity for r in dem.itertuples()}
-    d["weight"] = {(r.plant_id, r.material_id, r.period_id): r.service_weight for r in dem.itertuples()}
+    # Stage-1 shortage weights under the policy
+    sw = policy["objective"]["shortage_weights"]
+    plant_weight = load("plants").set_index("plant_id")["plant_priority_weight"].to_dict()
+    override = sw.get("priority_class_override", {})
+    d["weight"] = {(r.plant_id, r.material_id, r.period_id):
+                   override.get(r.priority_class, r.service_weight)
+                   * (plant_weight[r.plant_id] if sw["basis"] == "SERVICE_WEIGHT_X_PLANT_PRIORITY" else 1.0)
+                   for r in dem.itertuples()}
     d["penalty"] = {(r.plant_id, r.material_id, r.period_id): (r.shortage_penalty_eur_per_unit
                     if pd.notna(r.shortage_penalty_eur_per_unit) else 0.0) for r in dem.itertuples()}
 
@@ -323,8 +395,8 @@ def build_model(d, unit_value_estimate):
     m.sreg = pyo.Var(m.SRC, bounds=lambda m, n, k, t: (0, d["source"][n, k, t]["regular"]))
     m.ssur = pyo.Var(m.SRC, bounds=lambda m, n, k, t: (0, d["source"][n, k, t]["surge"]))
     m.son = pyo.Var(m.SRC, domain=pyo.Binary)
-    m.inv = pyo.Var(m.POOLS, m.T, bounds=lambda m, n, k, t: (d["hard_safety"].get((n, k), 0),
-                                                             max(d["max_storage"][n, k], d["hard_safety"].get((n, k), 0))))
+    m.inv = pyo.Var(m.POOLS, m.T, bounds=lambda m, n, k, t: (d["safety_floor"].get((n, k, t), 0),
+                                                             max(d["max_storage"][n, k], d["safety_floor"].get((n, k, t), 0))))
     m.serve = pyo.Var(m.DEM, bounds=lambda m, n, k, t: (0, d["demand"][n, k, t]))
 
     @m.Expression(m.SHIP)
@@ -483,8 +555,10 @@ def build_model(d, unit_value_estimate):
     def tiebreak(m):
         # Surplus terminal stock plus every activation that isn't needed
         last = periods[-1]
-        return (sum(m.inv[n, k, last] for (n, k) in m.POOLS)
-                + sum(m.use.values()) + sum(m.run.values()) + sum(m.son.values()) + sum(m.contract_on.values()))
+        w = d["policy_config"]["objective"]["tiebreak_weights"]
+        return (w["terminal_surplus_per_unit"] * sum(m.inv[n, k, last] for (n, k) in m.POOLS)
+                + w["per_activation"] * (sum(m.use.values()) + sum(m.run.values()) + sum(m.son.values())
+                                         + sum(m.contract_on.values())))
 
     m.stage1 = pyo.Objective(expr=m.weighted_shortage)
     m.stage2 = pyo.Objective(expr=m.realised_cost)
@@ -573,7 +647,7 @@ def solve_lexicographic(m, time_limit=120, mip_gap=1e-4, stage1_lock=1e-5, stage
     return results
 
 
-def polish(m):
+def polish(m, stage2_rel_lock=1e-7):
     """Fix every integer/binary at its rounded value and re-solve the continuous LP.
 
     The MILP solver accepts integers within ~1e-6 of a whole number. Rounding them
@@ -590,7 +664,7 @@ def polish(m):
     m.stage1.activate()
     m.stage2.deactivate()
     m.stage3.deactivate()
-    return solve_lexicographic(m, time_limit=600, mip_gap=0, stage1_lock=1e-8)
+    return solve_lexicographic(m, time_limit=600, mip_gap=0, stage1_lock=1e-8, stage2_rel_lock=stage2_rel_lock)
 
 
 def fixed_plan(d, m):
@@ -901,17 +975,18 @@ def evaluate(d, q):
     return v, totals, stage2
 
 
-def run(source, iterations=3, time_limit=120, mip_gap=1e-4, log=print):
+def run(source, iterations=3, time_limit=120, mip_gap=1e-4, log=print, policy=None):
     start = time.time()
-    d = load_data(source)
+    d = load_data(source, policy)
     est = initial_estimate(d)
     best = None
     history = []
     for i in range(iterations):
         m = build_model(d, est)
-        stages = solve_lexicographic(m, time_limit=time_limit, mip_gap=mip_gap, stage1_lock=1e-8)
+        stages = solve_lexicographic(m, time_limit=time_limit, mip_gap=mip_gap, stage1_lock=1e-8,
+                                     stage2_rel_lock=d["policy_config"]["objective"]["stage_2_lock_relative"])
         if not any(s.status in ("infeasible", "solver_failed") for s in stages):
-            polished = polish(m)
+            polished = polish(m, d["policy_config"]["objective"]["stage_2_lock_relative"])
             if any(s.status != "optimal" for s in polished):
                 stages = stages + polished          # surfaces the failure below
         if any(s.status in ("infeasible", "solver_failed") for s in stages):

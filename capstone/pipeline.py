@@ -17,7 +17,7 @@ import highspy
 
 from capstone.evidence import writer
 from capstone.model import network_model
-from capstone.db import publish
+from capstone.db import authority, policy, publish
 from capstone.db.connection import connect
 from capstone.db.publish import PublishedVersion
 from capstone.db.raw import RawPackage, package_identity
@@ -25,7 +25,6 @@ from capstone.paths import DATASETS, REPO_ROOT
 from capstone.validation import validate_run
 
 MODEL_VERSION = "1.0.0"
-POLICY = REPO_ROOT / "capstone" / "config" / "policy_configuration.json"
 ARTIFACTS = REPO_ROOT / "capstone" / "artifacts"
 
 
@@ -39,15 +38,30 @@ def git_commit():
 
 
 def main(dataset="BASE", time_limit=120, iterations=3, mip_gap=1e-4, purpose="BASE benchmark reproduction",
-         from_db=False, version=None):
+         from_db=False, version=None, policy_id=None, actor=None):
     started = datetime.now(timezone.utc)
     run_id = f"RUN-{(version or dataset).replace('@', '-')}-{started:%Y%m%dT%H%M%SZ}"
     run_dir = ARTIFACTS / run_id
     folder = DATASETS / dataset / "data"      # what the validator re-reads
+    conn = connect() if (version or policy_id or actor) else None
+    if version or policy_id:
+        if not actor:
+            raise SystemExit("--actor is required when solving a published version or a stored policy")
+        authority.require(conn, actor, "solve.run", f"{version or dataset} with {policy_id or 'file policy'}")
+
+    # Policy configuration, pinned like the dataset (CAP-D-011, CAP-F-014)
+    if policy_id:
+        stored = policy.for_solve(conn, policy_id)
+        policy_content, policy_hash = stored["content"], stored["content_hash"]
+    else:
+        policy_content = network_model.default_policy()
+        policy_id, policy_hash = f"FILE:{policy_content['name']}", policy.content_hash(policy_content)
+    writer.write_json(run_dir / "inputs" / "policy_configuration.json",
+                      {"policy_configuration_id": policy_id, "content_hash": policy_hash, "content": policy_content})
+
     if version:
         # Pinned to a published version (CAP-D-011). Its exported files go into the run
         # directory, so the validator checks exactly what the model solved.
-        conn = connect()
         source = PublishedVersion(version, conn)
         folder = publish.export_version(conn, version, run_dir / "inputs") / "data"
         ident = published_identity(conn, source.version, folder)
@@ -64,13 +78,14 @@ def main(dataset="BASE", time_limit=120, iterations=3, mip_gap=1e-4, purpose="BA
     method = {"iterations": iterations, "time_limit_seconds": time_limit, "mip_gap": mip_gap, "solver": "HiGHS"}
 
     print(f"{run_id}: solving {ident['dataset_version_id']} ...")
-    r = network_model.run(source, iterations=iterations, time_limit=time_limit, mip_gap=mip_gap)
+    r = network_model.run(source, iterations=iterations, time_limit=time_limit, mip_gap=mip_gap, policy=policy_content)
     completed = datetime.now(timezone.utc)
 
     dsv = ident["dataset_version_id"]
     writer.write_solution(r, run_dir, run_id, dsv)
 
     # Independent validation of the solution files (writes constraint_report + reconciliation_summary)
+    write_exceptions(r, run_dir, run_id, policy_id)
     summary, extra = validate_run.write_validation(run_dir, folder)
     validation = {**summary, "hard_violation_count": extra["hard_violation_count"],
                   "maximum_residual": extra["maximum_residual"]}
@@ -78,8 +93,8 @@ def main(dataset="BASE", time_limit=120, iterations=3, mip_gap=1e-4, purpose="BA
 
     info = {
         "model_version": MODEL_VERSION,
-        "policy_configuration_id": json.loads(POLICY.read_text())["policy_configuration_id"],
-        "policy_configuration_hash": writer.sha256_file(POLICY),
+        "policy_configuration_id": policy_id,
+        "policy_configuration_hash": policy_hash,
         "method_configuration_hash": writer.sha256_text(json.dumps(method, sort_keys=True)),
         "solver_options_hash": writer.sha256_text(json.dumps({"time_limit": time_limit, "mip_gap": mip_gap})),
         "solver_version": highspy.Highs().version(),
@@ -135,6 +150,23 @@ def main(dataset="BASE", time_limit=120, iterations=3, mip_gap=1e-4, purpose="BA
     return run_dir, extra, bench
 
 
+def write_exceptions(r, run_dir, run_id, policy_id):
+    """CAP-F-017: every exception the run applied, with its original and effective rule,
+    reason, approver, policy version and the shipments it made possible."""
+    routes = r.d["routes"]
+    out = []
+    for e in r.d["exceptions_applied"]:
+        column = "approval_id" if e["master"] == "material_flow_approvals" else "contract_id"
+        used = [{"contract_id": c, "lane_id": l, "dispatch_period_id": t, "quantity": q}
+                for (c, l, t), q in sorted(r.q["ship"].items()) if routes.loc[(c, l), column] == e["business_key"]]
+        out.append({**{k: e[k] for k in ("exception_id", "master", "business_key", "field", "original_value",
+                                         "effective_value", "reason", "approved_by")},
+                    "policy_configuration_id": policy_id,
+                    "affected_shipments": used, "affected_quantity": sum(u["quantity"] for u in used)})
+    writer.write_json(run_dir / "evaluation" / "policy_exceptions.json", {"run_id": run_id, "exceptions": out})
+    return out
+
+
 def published_identity(conn, version, folder):
     """Run identity of a published version: its own hashes, plus the source package's
     identity when every record is an unedited import (so the BASE benchmark still applies)."""
@@ -177,5 +209,8 @@ if __name__ == "__main__":
     p.add_argument("--mip-gap", type=float, default=1e-4)
     p.add_argument("--from-db", action="store_true", help="read the dataset from PostgreSQL (raw schema)")
     p.add_argument("--version", help="solve a published dataset version, e.g. BASE@v1 (CAP-D-011)")
+    p.add_argument("--policy", help="stored policy configuration, e.g. DEFAULT@v1 (default: the policy file)")
+    p.add_argument("--actor", help="who is launching the solve (needs PLANNER)")
     a = p.parse_args()
-    main(a.dataset, a.time_limit, a.iterations, a.mip_gap, from_db=a.from_db, version=a.version)
+    main(a.dataset, a.time_limit, a.iterations, a.mip_gap, from_db=a.from_db, version=a.version,
+         policy_id=a.policy, actor=a.actor)
