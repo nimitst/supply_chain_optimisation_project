@@ -25,6 +25,7 @@ import jsonschema
 import pandas as pd
 from psycopg.types.range import Range
 
+from capstone.db import authority
 from capstone.db.dictionary import raw_masters
 from capstone.paths import REPO_ROOT
 
@@ -129,11 +130,11 @@ def import_package(conn, package_id, lineage_id=None, actor_id="system:import"):
 def import_files(conn, files, lineage_id, package_id, schema_version, actor_id, reason):
     """First version of every record from 25 CSV files ({file_name: bytes}), in one transaction.
     Used for supplied packages and for restoring an exported published version."""
+    if conn.execute("SELECT 1 FROM master.record_version WHERE lineage_id = %s LIMIT 1", (lineage_id,)).fetchone():
+        return lineage_id, "already imported"
+    authority.require(conn, actor_id, "master.import", lineage_id)
     with conn.transaction():
         cur = conn.cursor()
-        cur.execute("SELECT 1 FROM master.record_version WHERE lineage_id = %s LIMIT 1", (lineage_id,))
-        if cur.fetchone():
-            return lineage_id, "already imported"
         masters = {}
         for name, content in files.items():
             master = name.removesuffix(".csv")
@@ -302,8 +303,22 @@ def _require(actor_id, reason):
         raise ValidationFailed(["every change needs an actor and a reason"])
 
 
+def _authorise(conn, actor_id, master, target):
+    """Checked before the write transaction opens, so a denial stays on the authority log."""
+    authority.require(conn, actor_id, authority.edit_action(master), f"{master} {target}")
+
+
+def _master_of(conn, version_id):
+    found = conn.execute("SELECT master_name, business_key FROM master.record_version WHERE record_version_id = %s",
+                         (version_id,)).fetchone()
+    if not found:
+        raise KeyError(f"No record version {version_id}")
+    return found
+
+
 def create(conn, lineage_id, master, content, effective_from, actor_id, reason, schema_version="0.4.0"):
     _require(actor_id, reason)
+    _authorise(conn, actor_id, master, business_key(master, content))
     key = business_key(master, content)
     with conn.transaction():
         _check(conn, lineage_id, master, content, effective_from)
@@ -315,6 +330,7 @@ def update(conn, expected_version_id, content, actor_id, reason, effective_from=
     """Successor of `expected_version_id`. With `effective_from` inside its interval, the old
     content stays valid before that date and the new content applies from it."""
     _require(actor_id, reason)
+    _authorise(conn, actor_id, *_master_of(conn, expected_version_id))
     with conn.transaction():
         cur = conn.cursor()
         old = _supersede(cur, expected_version_id)
@@ -336,6 +352,7 @@ def update(conn, expected_version_id, content, actor_id, reason, effective_from=
 def end_date(conn, expected_version_id, effective_to, actor_id, reason):
     """The record stops being valid at `effective_to` (exclusive)."""
     _require(actor_id, reason)
+    _authorise(conn, actor_id, *_master_of(conn, expected_version_id))
     with conn.transaction():
         cur = conn.cursor()
         old = _supersede(cur, expected_version_id)
@@ -350,6 +367,7 @@ def retire(conn, expected_version_id, actor_id, reason):
     """The record is withdrawn: kept in history, gone from current reads. Refused while
     another current record still refers to it."""
     _require(actor_id, reason)
+    _authorise(conn, actor_id, *_master_of(conn, expected_version_id))
     with conn.transaction():
         cur = conn.cursor()
         old = _supersede(cur, expected_version_id)
