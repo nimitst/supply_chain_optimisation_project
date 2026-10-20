@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 import pytest
 
 from capstone.paths import DATASETS, REPO_ROOT
+from capstone.tests.conftest import grant_test_roles
 
 psycopg = pytest.importorskip("psycopg")
 import jsonschema  # noqa: E402
@@ -40,6 +41,7 @@ def setup_conn():
 @pytest.fixture()
 def conn(setup_conn):
     with setup_conn.transaction(force_rollback=True):
+        grant_test_roles(setup_conn)
         yield setup_conn
 
 

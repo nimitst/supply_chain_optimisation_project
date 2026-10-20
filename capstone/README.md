@@ -113,6 +113,38 @@ are byte-identical to the supplied files. `restore()` rebuilds an export as a ne
 lineage and fails unless the content hash matches. A pinned solve exports its version
 into `<run>/inputs/`, and the independent validator checks against those files.
 
+### Authority and policy configurations (CAP-N-003, D-008, F-014..F-017)
+
+```bash
+python -m capstone.db.authority bootstrap nimit                       # first ADMIN, once
+python -m capstone.db.authority grant nimit PUBLISHER POLICY_OWNER PLANNER --by nimit --reason "..."
+python -m capstone.db.policy create capstone/config/policy_configuration.json --by nimit --reason "..."
+python -m capstone.pipeline --version BASE@v1 --policy DEFAULT@v1 --actor nimit
+```
+
+Every write calls `authority.require()` before its transaction opens. The decision,
+ALLOWED or DENIED, goes to `governance.authority_event`, which is append-only.
+Commercial masters (contracts, Incoterms, prices, duty, FX, cost rules) need
+COMMERCIAL_DATA_OWNER; other masters need DATA_EDITOR. LIMITATION: the actor ID is
+supplied by the caller until the interface adds login.
+
+A policy configuration (`capstone/config/policy.schema.json`) is versioned and
+immutable in `governance.policy_configuration`, and every field changes the model:
+
+| Field | Effect |
+|---|---|
+| `objective.shortage_weights` | stage-1 weights: service weight, optionally x plant priority, per-class override |
+| `objective.stage_2_lock_relative` | stage-2 cost slack (0-5%) the stage-3 tie-break may spend |
+| `objective.tiebreak_weights` | within-stage-3 balance of terminal surplus against activations (F-016) |
+| `resilience.*` | enforce SOFT safety stock (x multiplier) from a chosen period (F-015) |
+| `exceptions[]` | approval/eligibility overrides with original value, effective value, reason, approver (F-017) |
+
+An exception is accepted only if its approver holds EXCEPTION_APPROVER and isn't the
+policy's author. The model refuses a stale exception (the dataset no longer holds the
+approved original value). Each run writes `evaluation/policy_exceptions.json` with the
+shipments every exception made possible. The run's policy is saved in
+`inputs/policy_configuration.json`, and the independent validator applies it too.
+
 Business time defaults to the start of the planning horizon (P01, 2027-01-04), not
 today, because the datasets describe 2027 planning weeks. ASSUMPTION: a solve reads
 the masters as valid at the horizon start. Changes that vary across periods belong in

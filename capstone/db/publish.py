@@ -21,6 +21,7 @@ from pathlib import Path
 
 from psycopg import pq
 
+from capstone.db import authority
 from capstone.db import masters as mr
 from capstone.db.dictionary import raw_masters
 
@@ -47,6 +48,7 @@ def publish(conn, lineage_id, published_by, purpose, business_time=None, parent=
     fails, nothing is written. Returns the new dataset_version_id."""
     if not published_by or not purpose or not purpose.strip():
         raise mr.ValidationFailed(["publishing needs an author and a purpose"])
+    authority.require(conn, published_by, "dataset.publish", lineage_id)
     own_transaction = conn.info.transaction_status == pq.TransactionStatus.IDLE
     with conn.transaction():
         cur = conn.cursor()
@@ -103,6 +105,7 @@ def publish(conn, lineage_id, published_by, purpose, business_time=None, parent=
 def withdraw(conn, version_id, withdrawn_by, reason):
     if not withdrawn_by or not reason or not reason.strip():
         raise mr.ValidationFailed(["withdrawal needs an actor and a reason"])
+    authority.require(conn, withdrawn_by, "dataset.withdraw", version_id)
     with conn.transaction():
         cur = conn.cursor()
         cur.execute("UPDATE master.published_version SET withdrawn_at = clock_timestamp(), withdrawn_by = %s,"
