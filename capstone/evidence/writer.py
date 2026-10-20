@@ -398,8 +398,8 @@ def write_run_metadata(r, run_dir, ident, run_id, info, validation):
         "model_version": info["model_version"],
         "dataset_version_id": ident["dataset_version_id"],
         "dataset_content_hash": ident["dataset_sha256"],
-        # No master-data store yet (Week 3): the resolved record set is the package's files
-        "resolved_record_versions_hash": ident["input_checksums_hash"],
+        # Published versions carry their real resolved-record hash; file runs fall back to file hashes
+        "resolved_record_versions_hash": ident.get("resolved_record_versions_hash", ident["input_checksums_hash"]),
         "source_package_id": ident["source_package_id"],
         "policy_configuration_id": info["policy_configuration_id"],
         "policy_configuration_hash": info["policy_configuration_hash"],

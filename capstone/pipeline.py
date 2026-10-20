@@ -1,6 +1,7 @@
 """One solve run, end to end: model -> evidence files -> independent validation -> benchmark.
 
     python -m capstone.pipeline [DATASET] [--time-limit SECONDS] [--iterations N] [--from-db]
+    python -m capstone.pipeline --version BASE@v1          # pinned to a published version
 
 Writes capstone/artifacts/<run_id>/{solution,evaluation}/ and prints the verdict.
 """
@@ -16,6 +17,9 @@ import highspy
 
 from capstone.evidence import writer
 from capstone.model import network_model
+from capstone.db import publish
+from capstone.db.connection import connect
+from capstone.db.publish import PublishedVersion
 from capstone.db.raw import RawPackage, package_identity
 from capstone.paths import DATASETS, REPO_ROOT
 from capstone.validation import validate_run
@@ -35,9 +39,19 @@ def git_commit():
 
 
 def main(dataset="BASE", time_limit=120, iterations=3, mip_gap=1e-4, purpose="BASE benchmark reproduction",
-         from_db=False):
-    folder = DATASETS / dataset / "data"      # the validator always re-reads the supplied CSVs
-    if from_db:
+         from_db=False, version=None):
+    started = datetime.now(timezone.utc)
+    run_id = f"RUN-{(version or dataset).replace('@', '-')}-{started:%Y%m%dT%H%M%SZ}"
+    run_dir = ARTIFACTS / run_id
+    folder = DATASETS / dataset / "data"      # what the validator re-reads
+    if version:
+        # Pinned to a published version (CAP-D-011). Its exported files go into the run
+        # directory, so the validator checks exactly what the model solved.
+        conn = connect()
+        source = PublishedVersion(version, conn)
+        folder = publish.export_version(conn, version, run_dir / "inputs") / "data"
+        ident = published_identity(conn, source.version, folder)
+    elif from_db:
         source = RawPackage(dataset)
         manifest, hashes = package_identity(source.conn, dataset)
         ident = writer.identity_from(manifest, hashes, default_id=dataset)
@@ -47,9 +61,6 @@ def main(dataset="BASE", time_limit=120, iterations=3, mip_gap=1e-4, purpose="BA
     if ident["manifest_hash_mismatches"]:
         raise SystemExit(f"Input files differ from the package manifest: {ident['manifest_hash_mismatches']}")
 
-    started = datetime.now(timezone.utc)
-    run_id = f"RUN-{dataset}-{started:%Y%m%dT%H%M%SZ}"
-    run_dir = ARTIFACTS / run_id
     method = {"iterations": iterations, "time_limit_seconds": time_limit, "mip_gap": mip_gap, "solver": "HiGHS"}
 
     print(f"{run_id}: solving {ident['dataset_version_id']} ...")
@@ -88,7 +99,7 @@ def main(dataset="BASE", time_limit=120, iterations=3, mip_gap=1e-4, purpose="BA
     }
     meta = writer.write_run_metadata(r, run_dir, ident, run_id, info, validation)
 
-    bench = validate_run.benchmark_comparison(extra, ident["dataset_sha256"])
+    bench = validate_run.benchmark_comparison(extra, ident.get("benchmark_dataset_sha256", ident["dataset_sha256"]))
     if bench:
         writer.write_json(run_dir / "evaluation" / "base_benchmark_reproduction.json", {
             "run_id": run_id, "dataset_version_id": dsv,
@@ -124,6 +135,25 @@ def main(dataset="BASE", time_limit=120, iterations=3, mip_gap=1e-4, purpose="BA
     return run_dir, extra, bench
 
 
+def published_identity(conn, version, folder):
+    """Run identity of a published version: its own hashes, plus the source package's
+    identity when every record is an unedited import (so the BASE benchmark still applies)."""
+    hashes = {p.name: writer.sha256_file(p) for p in sorted(folder.glob("*.csv"))}
+    ident = {"dataset_id": version["lineage_id"], "dataset_version_id": version["dataset_version_id"],
+             "dataset_sha256": version["dataset_content_hash"],
+             "resolved_record_versions_hash": version["resolved_record_versions_hash"],
+             "source_package_id": version["source_package_id"], "data_version": "unversioned",
+             "capstone_version": "unknown", "manifest_hash_mismatches": [],
+             "input_checksums_hash": writer.sha256_text(json.dumps(hashes, sort_keys=True))}
+    if version["source_package_id"]:
+        manifest, package_hashes = package_identity(conn, version["source_package_id"])
+        ident["data_version"] = manifest.get("data_version", "unversioned")
+        ident["capstone_version"] = manifest.get("capstone_version", "unknown")
+        if version["source_package_unchanged"] and package_hashes == hashes:
+            ident["benchmark_dataset_sha256"] = manifest["dataset_sha256"]
+    return ident
+
+
 def difference_explanation(extra, bench):
     ref = bench["contract"]["metrics"]
     ours = extra["component_totals_eur"]
@@ -146,5 +176,6 @@ if __name__ == "__main__":
     p.add_argument("--iterations", type=int, default=3)
     p.add_argument("--mip-gap", type=float, default=1e-4)
     p.add_argument("--from-db", action="store_true", help="read the dataset from PostgreSQL (raw schema)")
+    p.add_argument("--version", help="solve a published dataset version, e.g. BASE@v1 (CAP-D-011)")
     a = p.parse_args()
-    main(a.dataset, a.time_limit, a.iterations, a.mip_gap, from_db=a.from_db)
+    main(a.dataset, a.time_limit, a.iterations, a.mip_gap, from_db=a.from_db, version=a.version)

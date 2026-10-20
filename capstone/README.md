@@ -91,6 +91,28 @@ flag, predecessor, actor, reason, source package and content hash. A dataset rea
 (bitemporal) / `history` reads, `export_versions` (the
 `master_record_versions.csv` evidence) and `MasterLineage`, a model data source.
 
+### Published dataset versions (CAP-D-009 .. D-012)
+
+```bash
+python -m capstone.db.publish BASE --by <your name> --purpose "BASE benchmark reproduction"
+python -m capstone.pipeline --version BASE@v1        # solve pinned to that version
+```
+
+Publishing runs in one REPEATABLE READ transaction. It selects the current version of
+every record of all 25 masters, validates the complete set (schema and references),
+and stores the selection as `BASE@vN`. The stored row records author, purpose, parent,
+business time, `resolved_record_versions_hash` (the member version IDs) and
+`dataset_content_hash` (the member contents only, so identical data hashes
+identically on any instance). If validation fails, nothing is written. Triggers make
+a published version and its members immutable; `withdraw()` is the one permitted
+change, and it only stops the version being selected for new solves.
+
+`export_version()` writes the 25 CSVs plus `published_dataset_version.json`,
+`record_versions.csv` and `dataset_manifest.json`. For an unedited package the CSVs
+are byte-identical to the supplied files. `restore()` rebuilds an export as a new
+lineage and fails unless the content hash matches. A pinned solve exports its version
+into `<run>/inputs/`, and the independent validator checks against those files.
+
 Business time defaults to the start of the planning horizon (P01, 2027-01-04), not
 today, because the datasets describe 2027 planning weeks. ASSUMPTION: a solve reads
 the masters as valid at the horizon start. Changes that vary across periods belong in

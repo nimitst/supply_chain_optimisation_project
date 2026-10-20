@@ -114,23 +114,30 @@ def horizon_start(rows):
 def import_package(conn, package_id, lineage_id=None, actor_id="system:import"):
     """First version of every record in a raw package. All 25 masters in one transaction."""
     lineage_id = lineage_id or package_id
+    cur = conn.cursor()
+    cur.execute("SELECT manifest FROM raw.source_package WHERE package_id = %s", (package_id,))
+    found = cur.fetchone()
+    if not found:
+        raise KeyError(f"Package {package_id} is not in raw storage; run python -m capstone.db.raw first")
+    # Read from the preserved original files, so values are exactly what was supplied
+    cur.execute("SELECT file_name, content FROM raw.source_file WHERE package_id = %s", (package_id,))
+    files = {name: bytes(content) for name, content in cur.fetchall()}
+    return import_files(conn, files, lineage_id, package_id, found[0].get("schema_version", "unknown"), actor_id,
+                        f"imported from source package {package_id}")
+
+
+def import_files(conn, files, lineage_id, package_id, schema_version, actor_id, reason):
+    """First version of every record from 25 CSV files ({file_name: bytes}), in one transaction.
+    Used for supplied packages and for restoring an exported published version."""
     with conn.transaction():
         cur = conn.cursor()
         cur.execute("SELECT 1 FROM master.record_version WHERE lineage_id = %s LIMIT 1", (lineage_id,))
         if cur.fetchone():
             return lineage_id, "already imported"
-        cur.execute("SELECT manifest FROM raw.source_package WHERE package_id = %s", (package_id,))
-        found = cur.fetchone()
-        if not found:
-            raise KeyError(f"Package {package_id} is not in raw storage; run python -m capstone.db.raw first")
-        schema_version = found[0].get("schema_version", "unknown")
-
-        # Read from the preserved original files, so values are exactly what was supplied
-        cur.execute("SELECT file_name, content FROM raw.source_file WHERE package_id = %s", (package_id,))
         masters = {}
-        for name, content in cur.fetchall():
+        for name, content in files.items():
             master = name.removesuffix(".csv")
-            reader = csv.DictReader(io.StringIO(bytes(content).decode("utf-8")))
+            reader = csv.DictReader(io.StringIO(content.decode("utf-8")))
             masters[master] = [typed_row(master, r) for r in reader]
         if set(masters) != set(raw_masters()):
             raise ValidationFailed([f"package is missing masters: {sorted(set(raw_masters()) - set(masters))}"])
@@ -147,7 +154,7 @@ def import_package(conn, package_id, lineage_id=None, actor_id="system:import"):
 
         start = horizon_start(masters["planning_calendar"])
         rows = [(lineage_id, master, business_key(master, r), json.dumps(r), content_hash(r), Range(start, None),
-                 actor_id, f"imported from source package {package_id}", package_id, schema_version)
+                 actor_id, reason, package_id, schema_version)
                 for master, recs in sorted(masters.items()) for r in recs]
         cur.executemany(
             "INSERT INTO master.record_version (lineage_id, master_name, business_key, content, content_hash,"
@@ -212,9 +219,13 @@ def history(conn, lineage_id, master, key):
 
 def frame(conn, lineage_id, master, at=None):
     """Current records of one master as a DataFrame shaped like the original CSV."""
-    rows = current(conn, lineage_id, master, at)
+    return content_frame(master, [r["content"] for r in current(conn, lineage_id, master, at)])
+
+
+def content_frame(master, contents):
+    """Record contents as a DataFrame shaped like pd.read_csv of the original file."""
     columns = list(row_schema(master)["properties"])
-    df = pd.DataFrame([r["content"] for r in rows], columns=columns)
+    df = pd.DataFrame(contents, columns=columns)
     for col in df.columns:
         if df[col].isna().all():
             df[col] = df[col].astype(float)
