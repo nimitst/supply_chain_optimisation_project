@@ -1,0 +1,19 @@
+{% extends "base.html" %}{% block title %}Solve runs{% endblock %}
+{% block content %}
+<h1>Solve runs</h1>
+<form method="post" action="/runs">
+  <fieldset><legend>Launch a solve</legend>
+    <label for="version_id">Published dataset version</label>
+    <select id="version_id" name="version_id" required>{% for v in versions %}<option>{{ v }}</option>{% endfor %}</select>
+    <label for="policy_id">Policy configuration</label>
+    <select id="policy_id" name="policy_id" required>{% for p in policies %}<option>{{ p }}</option>{% endfor %}</select>
+    <label for="purpose">Purpose (required)</label>
+    <input id="purpose" name="purpose" required minlength="3" size="60">
+    <p class="note">The run is queued and solved in the background by the worker (about 15 to 25 minutes). You can keep working;
+    this page updates by itself. Needs the PLANNER role.</p>
+    <button type="submit">Queue solve</button>
+  </fieldset>
+</form>
+<h2>Runs</h2>
+<div hx-get="/runs/table" hx-trigger="every 5s" hx-swap="innerHTML">{% include "runs_table.html" %}</div>
+{% endblock %}

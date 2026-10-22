@@ -1,0 +1,3 @@
+{% set l = label(r) %}{% set kind = 'good' if l.startswith('CURRENT') and 'NOT PROVEN' not in l else
+   ('bad' if r.state in ('FAILED','INFEASIBLE','INTERRUPTED') else ('warn' if l.startswith('STALE') or 'NOT PROVEN' in l else 'neutral')) %}
+<span class="tag {{ kind }}">{{ l }}</span>

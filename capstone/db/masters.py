@@ -269,8 +269,23 @@ def _check(conn, lineage_id, master, content, at, replacing_key=None):
         # only report reference errors that this change introduces
         errors = [e for e in reference_errors(after)
                   if e.startswith(f"{master} {business_key(master, content)}:") or replacing_key]
+        errors += incoterm_errors(after, master, content)
     if errors:
         raise ValidationFailed(errors)
+
+
+def incoterm_errors(after, master, content):
+    """CAP-F-010: a contract must never be left, silently, on an inactive Incoterm rule."""
+    active_rules = {r["incoterm_code"] for r in after["incoterm_rules"] if r["active_flag"]}
+    if master == "incoterm_rules" and not content["active_flag"]:
+        users = sorted(c["contract_id"] for c in after["supply_contracts"]
+                       if c["active_flag"] and c["incoterm_code"] == content["incoterm_code"])
+        if users:
+            return [f"incoterm_rules {content['incoterm_code']}: still used by active contracts {', '.join(users)}; "
+                    "move them to another Incoterm (or deactivate them) first"]
+    if master == "supply_contracts" and content["active_flag"] and content["incoterm_code"] not in active_rules:
+        return [f"supply_contracts {content['contract_id']}: Incoterm {content['incoterm_code']} is not active"]
+    return []
 
 
 def _supersede(cur, version_id):

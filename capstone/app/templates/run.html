@@ -1,0 +1,47 @@
+{% extends "base.html" %}{% block title %}{{ run.run_id }}{% endblock %}
+{% block content %}
+<p><a href="/runs">Solve runs</a> › {{ run.run_id }}</p>
+<h1>{{ run.run_id }}</h1>
+{% set r = run %}<p>{% include "_run_tag.html" %} {% if run.freshness and run.freshness != 'CURRENT' %}<span class="note">{{ run.freshness }}</span>{% endif %}</p>
+<table>
+  <tbody>
+    <tr><th scope="row">Dataset version</th><td>{{ run.dataset_version_id }}</td></tr>
+    <tr><th scope="row">Policy configuration</th><td>{{ run.policy_configuration_id }}</td></tr>
+    <tr><th scope="row">Method</th><td><code>{{ run.method|tojson }}</code> · {{ run.method_classification or '' }}</td></tr>
+    <tr><th scope="row">Requested</th><td>{{ run.requested_at|when }} by {{ run.requested_by }} — {{ run.purpose }}</td></tr>
+    <tr><th scope="row">Solver status</th><td>{{ run.solver_status or '—' }}; stage 1: {{ run.stage_1_status or 'not recorded' }}</td></tr>
+    <tr><th scope="row">Weighted shortage</th><td>{{ '%.6g'|format(run.stage_1_shortage) if run.stage_1_shortage is not none else '—' }}</td></tr>
+    <tr><th scope="row">Stage 2 (EUR)</th><td>{{ run.stage_2_value_cost|money }}</td></tr>
+    <tr><th scope="row">Independent validation</th><td>{{ 'passed' if run.validation_pass else ('failed' if run.validation_pass == false else '—') }}</td></tr>
+    {% if run.benchmark_pass is not none %}<tr><th scope="row">BASE benchmark</th><td>{{ 'passed' if run.benchmark_pass else 'failed' }}</td></tr>{% endif %}
+    <tr><th scope="row">Outcome</th><td>{{ run.message or run.progress or '—' }}</td></tr>
+  </tbody>
+</table>
+{% if run.state in ('QUEUED',) %}
+<form method="post" action="/runs/{{ run.run_id|q }}/cancel"><label for="reason">Cancel reason</label>
+<input id="reason" name="reason" required minlength="3"> <button class="secondary" type="submit">Cancel run</button></form>{% endif %}
+
+{% if metrics %}<h2>Metrics</h2>
+<table><tbody>
+  <tr><th scope="row">Service rate</th><td>{{ '%.2f%%'|format(metrics.service_rate * 100) }}</td></tr>
+  <tr><th scope="row">Served / demand</th><td>{{ '%.1f'|format(metrics.served_quantity) }} / {{ '%.1f'|format(metrics.demand_quantity) }}</td></tr>
+  <tr><th scope="row">Served value (EUR)</th><td>{{ metrics.terminal_served_value_eur|money }}</td></tr>
+  <tr><th scope="row">Closing inventory value (EUR)</th><td>{{ metrics.closing_inventory_value_eur|money }}</td></tr>
+  <tr><th scope="row">Non-capitalised cost (EUR)</th><td>{{ metrics.noncapitalised_cost_eur|money }}</td></tr>
+  {% for k, v in metrics.resilience_metrics.items() %}<tr><th scope="row">{{ k }}</th><td>{{ v }}</td></tr>{% endfor %}
+</tbody></table>{% endif %}
+
+{% if bench %}<h2>BASE benchmark</h2><p>{{ bench.material_difference_explanation }}</p>{% endif %}
+{% if exceptions and exceptions.exceptions %}<h2>Policy exceptions applied</h2>
+<table><thead><tr><th scope="col">Exception</th><th scope="col">Rule</th><th scope="col">Original → effective</th><th scope="col">Approved by</th><th scope="col">Reason</th><th scope="col" class="num">Quantity it enabled</th></tr></thead>
+<tbody>{% for e in exceptions.exceptions %}<tr><td>{{ e.exception_id }}</td><td>{{ e.master }} {{ e.business_key }}.{{ e.field }}</td>
+<td>{{ e.original_value }} → {{ e.effective_value }}</td><td>{{ e.approved_by }}</td><td>{{ e.reason }}</td><td class="num">{{ e.affected_quantity }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+
+<h2>State history</h2>
+<table><thead><tr><th scope="col">When</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Message</th></tr></thead>
+<tbody>{% for e in events %}<tr><td>{{ e[0]|when }}</td><td>{{ e[1] or '—' }}</td><td>{{ e[2] }}</td><td class="note">{{ e[3] }}</td></tr>{% endfor %}</tbody></table>
+
+{% if evidence %}<h2>Evidence files</h2><p class="note">In {{ run.artifact_dir }}</p>
+<ul>{% for f in evidence %}<li><code>{{ f }}</code></li>{% endfor %}</ul>
+{% elif run.state == 'SUCCEEDED' %}<p class="banner error" role="alert">This run's evidence files are missing from {{ run.artifact_dir }}. Re-run it before relying on the result.</p>{% endif %}
+{% endblock %}

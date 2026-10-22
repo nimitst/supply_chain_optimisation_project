@@ -1,0 +1,14 @@
+{
+  "run_id": "RUN-SCN-05-v1-20261022T091740Z-a28a67",
+  "dataset_version_id": "SCN-05@v1",
+  "quantity_checks": 20565,
+  "value_checks": 10609,
+  "unit_cost_checks": 2233,
+  "failed_checks": 0,
+  "maximum_quantity_residual": 5.684341886080802e-14,
+  "maximum_value_residual_eur": 1.6413537196058314e-10,
+  "maximum_unit_cost_residual_eur_per_unit": 4.547473508864641e-13,
+  "maximum_integrality_residual": 0.0,
+  "maximum_bound_violation": 5.684341886080802e-14,
+  "reconciliation_pass_flag": true
+}

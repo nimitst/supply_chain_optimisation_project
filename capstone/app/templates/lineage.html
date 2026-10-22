@@ -1,0 +1,55 @@
+{% extends "base.html" %}{% block title %}{{ lineage }}{% endblock %}
+{% block content %}
+<p><a href="/datasets">Datasets</a> › {{ lineage }}</p>
+<h1>{{ lineage }}</h1>
+
+<h2>Draft (changes since {{ draft.parent or 'nothing published yet' }})</h2>
+{% if draft.changes %}
+<table>
+  <thead><tr><th scope="col">Change</th><th scope="col">Master</th><th scope="col">Record</th><th scope="col">Field</th>
+  <th scope="col">Old</th><th scope="col">New</th><th scope="col">Periods</th><th scope="col">Reason</th></tr></thead>
+  <tbody>{% for c in draft.changes %}
+    <tr><td><span class="tag neutral">{{ c.change_type }}</span></td><td>{{ c.master_name }}</td>
+        <td><a href="/datasets/{{ lineage|q }}/{{ c.master_name }}/{{ c.business_key|q }}">{{ c.business_key }}</a></td>
+        <td>{{ c.field_name }}</td><td>{{ c.old_value if c.old_value is not none else '—' }}</td>
+        <td>{{ c.new_value if c.new_value is not none else '—' }}</td><td>{{ c.affected_periods }}</td><td>{{ c.change_reason }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+{% else %}<p>No unpublished changes.</p>{% endif %}
+
+<form method="post" action="/datasets/{{ lineage|q }}/publish">
+  <fieldset><legend>Publish the current records as a new version</legend>
+    <label for="purpose">Purpose (required)</label>
+    <input id="purpose" name="purpose" required minlength="3" size="60">
+    <p class="note">Validates all 25 masters together. If anything fails, nothing is published. Needs the PUBLISHER role.</p>
+    <button type="submit">Publish</button>
+  </fieldset>
+</form>
+
+<h2>Published versions</h2>
+<table>
+  <thead><tr><th scope="col">Version</th><th scope="col">Published</th><th scope="col">By</th><th scope="col">Purpose</th>
+  <th scope="col">Content hash</th><th scope="col" class="num">Record versions</th><th scope="col">State</th><th scope="col">Action</th></tr></thead>
+  <tbody>{% for v in versions %}
+  <tr><td>{{ v.dataset_version_id }}{% if v.parent_dataset_version_id %}<br><span class="note">parent {{ v.parent_dataset_version_id }}</span>{% endif %}</td>
+      <td>{{ v.published_at|when }}</td><td>{{ v.published_by }}</td><td>{{ v.purpose }}</td>
+      <td><code>{{ v.dataset_content_hash[:16] }}…</code>{% if v.source_package_unchanged %}<br><span class="note">identical to source package</span>{% endif %}</td>
+      <td class="num">{{ v.resolved_record_version_count }}</td>
+      <td>{% if v.withdrawn_at %}<span class="tag warn">WITHDRAWN</span> <span class="note">{{ v.withdrawal_reason }}</span>
+          {% else %}<span class="tag good">SELECTABLE</span>{% endif %}</td>
+      <td>{% if not v.withdrawn_at %}
+        <form method="post" action="/datasets/{{ lineage|q }}/withdraw">
+          <input type="hidden" name="version_id" value="{{ v.dataset_version_id }}">
+          <label for="reason-{{ loop.index }}">Withdrawal reason</label>
+          <input id="reason-{{ loop.index }}" name="reason" required minlength="3">
+          <button class="secondary" type="submit">Withdraw</button>
+        </form>{% endif %}</td></tr>
+  {% else %}<tr><td colspan="8">Not published yet.</td></tr>{% endfor %}</tbody>
+</table>
+
+<h2>Master records</h2>
+<table>
+  <thead><tr><th scope="col">Master</th><th scope="col" class="num">Current records</th></tr></thead>
+  <tbody>{% for m in masters %}<tr><td><a href="/datasets/{{ lineage|q }}/{{ m }}">{{ m }}</a></td><td class="num">{{ counts.get(m, 0) }}</td></tr>{% endfor %}</tbody>
+</table>
+{% endblock %}

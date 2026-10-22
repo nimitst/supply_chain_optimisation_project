@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}Datasets{% endblock %}
+{% block content %}
+<h1>Datasets</h1>
+<p class="note">Each dataset (lineage) starts as an imported source package. Edits create new record versions and form
+the draft; publishing freezes an immutable, hashed version that solves are pinned to.</p>
+<table>
+  <thead><tr><th scope="col">Dataset</th><th scope="col">Source package</th><th scope="col">Package SHA-256 (checked on import)</th>
+  <th scope="col">Imported</th><th scope="col" class="num">Current records</th><th scope="col" class="num">Record versions</th>
+  <th scope="col">Latest published</th><th scope="col">Validation</th></tr></thead>
+  <tbody>{% for l in lineages %}
+  <tr><td><a href="/datasets/{{ l.lineage_id|q }}">{{ l.lineage_id }}</a></td><td>{{ l.package or '-' }}</td>
+      <td><code>{{ (l.sha or '')[:16] }}…</code></td><td>{{ l.loaded|when }}</td>
+      <td class="num">{{ l.current }}</td><td class="num">{{ l.versions }}</td>
+      <td>{{ l.latest or 'not published yet' }}{% if l.published %} <span class="note">({{ l.published }} version{{ 's' if l.published != 1 }})</span>{% endif %}</td>
+      <td><span class="tag good">VALID</span> <span class="note">every record passed schema and reference checks</span></td></tr>
+  {% endfor %}</tbody>
+</table>
+{% endblock %}
