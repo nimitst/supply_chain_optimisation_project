@@ -1,0 +1,39 @@
+{
+  "policy_configuration_id": "DEFAULT@v1",
+  "content_hash": "8d95151a906ebd8dbb1d2fd0aa654eb2590d253e8d1654f6c658993039d14249",
+  "content": {
+    "name": "DEFAULT",
+    "objective": {
+      "shortage_weights": {
+        "basis": "SERVICE_WEIGHT"
+      },
+      "tiebreak_weights": {
+        "per_activation": 1.0,
+        "terminal_surplus_per_unit": 1.0
+      },
+      "stage_2_lock_relative": 1e-07
+    },
+    "exceptions": [],
+    "resilience": {
+      "enforce_safety_stock": [
+        "HARD"
+      ],
+      "safety_stock_multiplier": 1.0,
+      "soft_safety_stock_from_period": "P04"
+    },
+    "description": "Candidate default policy. The pack's configuration 0.3.6 was not supplied; these values reproduce the BASE benchmark run.",
+    "interpretations": {
+      "lead_weeks": "ceil((contract_handling_days + base_transit_days) / 7)",
+      "setup_cost": "only when setup_required_flag is true",
+      "fx_shipments": "dispatch period rate",
+      "safety_stock": "HARD always enforced; SOFT enforced only when the policy lists it, from soft_safety_stock_from_period",
+      "fx_activation": "P01 rate",
+      "objective_order": "WEIGHTED_SHORTAGE; served + terminal closing value + ACTIVATION + HOLDING; terminal surplus + activations",
+      "shortage_penalty": "reported only; never part of stage 2",
+      "approval_share_cap": "horizon: contract receipts <= share x all receipts into the buyer pool",
+      "fx_conversion_costs": "production period rate",
+      "surge_premium_currency": "source: EUR; transformation: conversion_costs currency",
+      "boundary_source_unit_value": "mean EUR price of the active boundary contracts selling the pool in that period"
+    }
+  }
+}

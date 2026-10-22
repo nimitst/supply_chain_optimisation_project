@@ -1,0 +1,13 @@
+{
+  "dataset_version_id": "SCN-05@v1",
+  "parent_dataset_version_id": null,
+  "source_package_id": "SCN-05",
+  "published_at": "2026-10-20T13:35:22.597401+01:00",
+  "published_by": "nimit",
+  "purpose": "stress example",
+  "validation_state": "VALID",
+  "logical_master_count": 25,
+  "resolved_record_version_count": 5593,
+  "resolved_record_versions_hash": "ae61d7fb91bf7e64505c05decdc774ba3d6aa708dcd6f2b52a38388720b45e3e",
+  "dataset_content_hash": "655909a0101cb96933d4d171e21006f13dc603c71967683786e9aa5dc08b6cde"
+}

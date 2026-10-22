@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Policies{% endblock %}
+{% block content %}
+<h1>Policy configurations</h1>
+<p class="note">Selected independently of the dataset version. Immutable once created; create a new version to change.</p>
+<table>
+  <thead><tr><th scope="col">Policy</th><th scope="col">Created</th><th scope="col">By</th><th scope="col">Reason</th><th scope="col">State</th><th scope="col">Content</th></tr></thead>
+  <tbody>{% for p in policies %}
+  <tr><td>{{ p.policy_configuration_id }}</td><td>{{ p.created_at|when }}</td><td>{{ p.created_by }}</td><td>{{ p.reason }}</td>
+      <td>{% if p.withdrawn_at %}<span class="tag warn">WITHDRAWN</span>{% else %}<span class="tag good">SELECTABLE</span>{% endif %}</td>
+      <td><details><summary>{{ p.content.exceptions|length }} exception{{ 's' if p.content.exceptions|length != 1 }}; show all</summary><pre>{{ p.pretty }}</pre></details></td></tr>
+  {% else %}<tr><td colspan="6">No policies yet.</td></tr>{% endfor %}</tbody>
+</table>
+{% endblock %}
