@@ -182,6 +182,58 @@ weeks) and freight, demand, and cost multipliers on scenario-sensitive prices an
 conversion costs. The validator reads the impacts with its own code. Replacement
 impacts aren't supported yet and are refused with an error.
 
+### Web application (CAP-N-001)
+
+```bash
+python -m capstone.db.users set-password nimit       # once per user (needs migration 006)
+uvicorn capstone.app.main:app --reload               # then open http://127.0.0.1:8000
+python -m capstone.jobs.worker                       # in another terminal, to solve queued runs
+```
+
+FastAPI with server-rendered pages (Jinja) and HTMX for the live run table. Pages:
+
+- **datasets**: identity, package hash, current and versioned record counts, latest version
+- **dataset**: the draft (pending field-level changes), publish, the published versions with hashes, and withdraw
+- **master list and record**: search by key, current content, full history, the draft editor (new version, optional effective date, required reason) and retire
+- **policies**: the versioned configurations and their exceptions
+- **solve runs**: launch a solve from a published version and a policy; the table refreshes every 5 s with honest labels
+- **run**: state history, metrics, benchmark, exceptions applied and evidence files (a missing-evidence warning when files are gone)
+
+Login uses `governance.app_user` (scrypt hashes). The signed-in user is the actor for
+every authority check, so the earlier "caller-supplied actor" limitation no longer
+applies in the app. Set `CAP001_SESSION_SECRET` in `.env` to keep sessions across
+restarts. Accessibility (N-004): skip link, visible focus, a label on every field, and
+status given in words (never colour alone), with errors and confirmations in an
+`aria-live` region.
+
+### Drafts and change sets (CAP-F-002, dataset_change_set.csv)
+
+`python -m capstone.db.drafts pending BASE` lists the lineage's draft: every field
+created, revised, activated or deactivated, or retired since its latest published
+version. `... export BASE@v1 BASE@v2 out.csv` writes the schema-valid change set.
+CAP-F-010: an Incoterm used by active contracts can't be deactivated, and a contract
+can't move to an inactive Incoterm.
+
+### Dataset comparison (CAP-F-024, F-029)
+
+```bash
+python -m capstone.analysis.compare --base BASE@v1 --compare SCN-02@v1 SCN-05@v1 --policy DEFAULT@v1
+```
+
+For each pair, this takes the latest successful run of both dataset versions under the
+same policy (so every difference is a data effect, never a policy effect). It refuses a
+run whose evidence files are missing, and writes
+`capstone/artifacts/comparisons/<id>/dataset_comparison.csv` (validated against its
+schema) plus `summary.md`. The summary covers the headline, the cost components that
+moved, the plan changes (expedited share, lead time, inventory, contracts) and the
+lanes whose flow changed most.
+
+Chosen stress examples: **SCN-05** (combined source, logistics and demand pressure;
+largest cost of protecting service, +1.8%) and **SCN-02** (Asia-Europe lane delay;
+largest single-mechanism effect, +0.75%, and contained in SCN-05, so its share of
+SCN-05's increase can be separated). In SCN-01 and SCN-03, opening stock absorbs the
+disruption almost for free (+0.005% and +0.01%), so they don't change the decision.
+
 Business time defaults to the start of the planning horizon (P01, 2027-01-04), not
 today, because the datasets describe 2027 planning weeks. ASSUMPTION: a solve reads
 the masters as valid at the horizon start. Changes that vary across periods belong in

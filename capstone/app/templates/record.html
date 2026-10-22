@@ -1,0 +1,57 @@
+{% extends "base.html" %}{% block title %}{{ key }} · {{ master }}{% endblock %}
+{% block content %}
+<p><a href="/datasets">Datasets</a> › <a href="/datasets/{{ lineage|q }}">{{ lineage }}</a> ›
+   <a href="/datasets/{{ lineage|q }}/{{ master }}">{{ master }}</a> › {{ key }}</p>
+<h1>{{ master }} {{ key }}</h1>
+
+{% if current %}
+<form method="post" action="/datasets/{{ lineage|q }}/{{ master }}/{{ key|q }}/edit">
+  <fieldset><legend>Edit (creates a new version; part of the draft until published)</legend>
+    <input type="hidden" name="expected_version_id" value="{{ current.record_version_id }}">
+    <div class="grid">
+    {% for f in fields %}
+      <div><label for="f_{{ f.name }}">{{ f.name }}{% if f.key %} (business key, fixed){% endif %}</label>
+      {% if f.boolean %}
+        <select id="f_{{ f.name }}" name="f_{{ f.name }}">
+          <option value="true" {% if f.value == 'true' %}selected{% endif %}>true</option>
+          <option value="false" {% if f.value == 'false' %}selected{% endif %}>false</option></select>
+      {% elif f.enum %}
+        <select id="f_{{ f.name }}" name="f_{{ f.name }}">{% for o in f.enum %}<option {% if f.value == o %}selected{% endif %}>{{ o }}</option>{% endfor %}</select>
+      {% else %}
+        <input id="f_{{ f.name }}" name="f_{{ f.name }}" value="{{ f.value }}" {% if f.key %}readonly{% endif %}>
+      {% endif %}</div>
+    {% endfor %}
+    </div>
+    <label for="effective_from">Effective from (optional; blank = the whole current interval)</label>
+    <input id="effective_from" name="effective_from" type="date">
+    <label for="reason">Reason for the change (required)</label>
+    <input id="reason" name="reason" required minlength="3" size="60">
+    <p class="note">Checked on the server for schema, references, Incoterm rules and your authority. Edits based on an
+    outdated version are rejected.</p>
+    <button type="submit">Save new version</button>
+  </fieldset>
+</form>
+<form method="post" action="/datasets/{{ lineage|q }}/{{ master }}/{{ key|q }}/retire">
+  <fieldset><legend>Retire this record</legend>
+    <input type="hidden" name="expected_version_id" value="{{ current.record_version_id }}">
+    <label for="retire_reason">Reason (required)</label>
+    <input id="retire_reason" name="reason" required minlength="3" size="60">
+    <p class="note">Retiring keeps the full history. It is refused while other records still refer to this one.</p>
+    <button class="secondary" type="submit">Retire</button>
+  </fieldset>
+</form>
+{% else %}<p>This record is not current at the start of the planning horizon (retired or not yet effective). Its history is below.</p>{% endif %}
+
+<h2>History</h2>
+<table>
+  <thead><tr><th scope="col">Recorded</th><th scope="col">Superseded</th><th scope="col">Effective</th><th scope="col">State</th>
+  <th scope="col">By</th><th scope="col">Reason</th><th scope="col">Content</th></tr></thead>
+  <tbody>{% for h in history %}
+  <tr><td>{{ h.recorded_at|when }}</td><td>{{ h.superseded_at|when or '—' }}</td>
+      <td>{{ h.effective.lower|when }} → {{ h.effective.upper|when or 'open' }}</td>
+      <td>{% if h.superseded_at %}<span class="tag neutral">SUPERSEDED</span>{% elif not h.active_flag %}<span class="tag warn">RETIRED</span>{% else %}<span class="tag good">CURRENT</span>{% endif %}</td>
+      <td>{{ h.actor_id }}</td><td>{{ h.change_reason }}</td>
+      <td><details><summary>show</summary><pre>{{ h.content|tojson(indent=2) }}</pre></details></td></tr>
+  {% endfor %}</tbody>
+</table>
+{% endblock %}
