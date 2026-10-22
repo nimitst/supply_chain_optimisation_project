@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}Home{% endblock %}
+{% block content %}
+<h1>Overview</h1>
+<h2>Datasets</h2>
+<table>
+  <thead><tr><th scope="col">Dataset</th><th scope="col">Latest published version</th><th scope="col" class="num">Current records</th></tr></thead>
+  <tbody>{% for l in lineages %}
+    <tr><td><a href="/datasets/{{ l.lineage_id|q }}">{{ l.lineage_id }}</a></td>
+        <td>{{ l.latest or 'not published yet' }}</td><td class="num">{{ l.current }}</td></tr>
+  {% endfor %}</tbody>
+</table>
+<h2>Recent solve runs</h2>
+<div hx-get="/runs/table" hx-trigger="every 5s" hx-swap="innerHTML">{% include "runs_table.html" %}</div>
+<p><a href="/runs">Launch a solve</a></p>
+{% endblock %}

@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CAP-001{% endblock %} · Supply planning</title>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/htmx.min.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header>
+  <strong>CAP-001 Supply planning</strong>
+  {% if actor %}
+  <nav aria-label="Main">
+    {% set here = request.url.path %}
+    <a href="/" {% if here == '/' %}aria-current="page"{% endif %}>Home</a>
+    <a href="/datasets" {% if here.startswith('/datasets') %}aria-current="page"{% endif %}>Datasets</a>
+    <a href="/policies" {% if here.startswith('/policies') %}aria-current="page"{% endif %}>Policies</a>
+    <a href="/runs" {% if here.startswith('/runs') %}aria-current="page"{% endif %}>Solve runs</a>
+  </nav>
+  <span class="who">Signed in as <strong>{{ actor }}</strong> · roles: {{ roles|join(', ') or 'none' }}</span>
+  <form class="inline" method="post" action="/logout"><button class="secondary" type="submit">Sign out</button></form>
+  {% endif %}
+</header>
+<main id="main">
+  <div aria-live="polite">
+    {% if message %}<p class="banner ok" role="status">{{ message }}</p>{% endif %}
+    {% if error %}<p class="banner error" role="alert">{{ error }}</p>{% endif %}
+  </div>
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Sign in{% endblock %}
+{% block content %}
+<h1>Sign in</h1>
+<form method="post" action="/login">
+  <input type="hidden" name="next" value="{{ next }}">
+  <label for="actor_id">User name</label>
+  <input id="actor_id" name="actor_id" autocomplete="username" required autofocus>
+  <label for="password">Password</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required>
+  <p><button type="submit">Sign in</button></p>
+</form>
+<p class="note">Accounts are created by an administrator: <code>python -m capstone.db.users set-password &lt;name&gt;</code>.</p>
+{% endblock %}
