@@ -187,7 +187,29 @@ impacts aren't supported yet and are refused with an error.
 ```bash
 python -m capstone.db.users set-password nimit       # once per user (needs migration 006)
 uvicorn capstone.app.main:app --reload               # then open http://127.0.0.1:8000
-python -m capstone.jobs.worker                       # in another terminal, to solve queued runs
+```
+
+The app starts the solve worker itself and stops it on shutdown. To run the worker
+separately instead, start the app with `CAP001_START_WORKER=0`.
+
+### Docker
+
+`docker-compose.yml` runs PostgreSQL, the migrations, the web app and the worker as
+separate containers. Run output goes to a shared `artifacts` volume, and the database is
+reachable only from the other containers. Copy `.env.example` to `.env` and set
+`CAP001_DB_PASSWORD` and `CAP001_SESSION_SECRET`, then:
+
+```bash
+docker compose up -d --build                         # then open http://127.0.0.1:8000
+# first time only: load data, roles, policy and a login, inside the web container
+docker compose run --rm web python -m capstone.db.raw BASE
+docker compose run --rm web python -m capstone.db.masters BASE
+docker compose run --rm web python -m capstone.db.authority bootstrap nimit
+docker compose run --rm web python -m capstone.db.authority grant nimit PUBLISHER POLICY_OWNER PLANNER --by nimit --reason "..."
+docker compose run --rm web python -m capstone.db.policy create capstone/config/policy_configuration.json --by nimit --reason "..."
+docker compose run --rm web python -m capstone.db.publish BASE --by nimit --purpose "..."
+docker compose run --rm -it web python -m capstone.db.users set-password nimit
+docker compose down                                  # stop; add -v to also delete the data
 ```
 
 FastAPI with server-rendered pages (Jinja) and HTMX for the live run table. Pages:
