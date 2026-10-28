@@ -3,10 +3,14 @@ publishing, policies and background solves, all through the same services the
 command line uses. Authority is enforced in those services, on the server (CAP-D-008).
 
 Run:  uvicorn capstone.app.main:app --reload      then open http://127.0.0.1:8000
+      (this also starts the background solve worker; see lifespan below)
 """
 import json
 import os
 import secrets
+import subprocess
+import sys
+from contextlib import asynccontextmanager
 from datetime import date, datetime, time, timezone
 from pathlib import Path
 from urllib.parse import quote
@@ -47,7 +51,26 @@ def _session_secret():
     return secrets.token_hex(32)
 
 
-app = FastAPI(title="CAP-001 supply planning")
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """Start the solve worker with the app, so queued runs are picked up without a second terminal.
+
+    A separate process, not a thread: a solve is heavy CPU work and must not block the UI (CAP-N-005).
+    Set CAP001_START_WORKER=0 to run the worker yourself instead.
+    """
+    worker = None
+    if os.environ.get("CAP001_START_WORKER", "1") != "0":
+        worker = subprocess.Popen([sys.executable, "-m", "capstone.jobs.worker"])
+    yield
+    if worker:
+        worker.terminate()
+        try:
+            worker.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            worker.kill()
+
+
+app = FastAPI(title="CAP-001 supply planning", lifespan=lifespan)
 app.add_middleware(SessionMiddleware, secret_key=_session_secret(), same_site="strict", https_only=False)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 

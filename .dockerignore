@@ -1,0 +1,18 @@
+# Secrets: passed in as environment variables at run time, never baked into the image
+.env
+.env.*
+
+# Local environment and caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Solve-run output lives on a volume, not in the image
+capstone/artifacts/
+
+# Not needed to run the app
+.git/
+.vscode/
+.idea/
+.DS_Store
