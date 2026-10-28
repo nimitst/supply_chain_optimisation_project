@@ -10,7 +10,7 @@
     <tr><th scope="row">Method</th><td><code>{{ run.method|tojson }}</code> · {{ run.method_classification or '' }}</td></tr>
     <tr><th scope="row">Requested</th><td>{{ run.requested_at|when }} by {{ run.requested_by }} — {{ run.purpose }}</td></tr>
     <tr><th scope="row">Solver status</th><td>{{ run.solver_status or '—' }}; stage 1: {{ run.stage_1_status or 'not recorded' }}</td></tr>
-    <tr><th scope="row">Weighted shortage</th><td>{{ '%.6g'|format(run.stage_1_shortage) if run.stage_1_shortage is not none else '—' }}</td></tr>
+    <tr><th scope="row">Weighted shortage</th><td>{{ run.stage_1_shortage|shortage }}</td></tr>
     <tr><th scope="row">Stage 2 (EUR)</th><td>{{ run.stage_2_value_cost|money }}</td></tr>
     <tr><th scope="row">Independent validation</th><td>{{ 'passed' if run.validation_pass else ('failed' if run.validation_pass == false else '—') }}</td></tr>
     {% if run.benchmark_pass is not none %}<tr><th scope="row">BASE benchmark</th><td>{{ 'passed' if run.benchmark_pass else 'failed' }}</td></tr>{% endif %}
