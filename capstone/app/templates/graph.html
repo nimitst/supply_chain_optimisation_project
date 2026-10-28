@@ -1,0 +1,144 @@
+{% extends "base.html" %}{% block title %}Supply graph · {{ source }}{% endblock %}
+{% macro link(target) -%}
+/graph?{{ {'source': source, 'q': target, 'material': material, 'run': run.run_id if run else ''}|urlencode }}
+{%- endmacro %}
+{% block content %}
+<h1>Supply graph <span class="note">{{ source }}{% if source.startswith('draft:') %} (unpublished draft){% endif %}</span></h1>
+
+<form method="get" action="/graph" class="graph-controls" role="search">
+  <div>
+    <label for="source">Dataset</label>
+    <select id="source" name="source" {% if run %}disabled aria-describedby="source-note"{% endif %}>
+      <optgroup label="Published versions">{% for v in versions %}<option value="{{ v }}" {% if v == source %}selected{% endif %}>{{ v }}</option>{% endfor %}</optgroup>
+      <optgroup label="Current drafts">{% for l in lineages %}<option value="draft:{{ l }}" {% if 'draft:' ~ l == source %}selected{% endif %}>{{ l }} draft</option>{% endfor %}</optgroup>
+    </select>
+    {% if run %}<p class="note" id="source-note">Set by the run: results are shown on the data they were solved with.</p>{% endif %}
+  </div>
+  <div>
+    <label for="q">Find a site, plant, supplier or material</label>
+    <input id="q" name="q" value="{{ q }}" list="entities" placeholder="e.g. Dortmund, NODE-0001, MAT-0029" autocomplete="off">
+    <datalist id="entities">{% for id, label in g.entities() %}<option value="{{ id }} {{ label }}"></option>{% endfor %}</datalist>
+  </div>
+  <div>
+    <label for="material">Follow one material (optional)</label>
+    <select id="material" name="material">
+      <option value="">All materials</option>
+      {% for m, r in g.materials.items()|sort %}<option value="{{ m }}" {% if m == material %}selected{% endif %}>{{ m }} {{ r.material_name }}</option>{% endfor %}
+    </select>
+  </div>
+  <div>
+    <label for="run">Show solved flows of</label>
+    <select id="run" name="run">
+      <option value="">No run</option>
+      {% for r in solved %}<option value="{{ r.run_id }}" {% if run and r.run_id == run.run_id %}selected{% endif %}>{{ r.run_id }} ({{ label(r) }})</option>{% endfor %}
+    </select>
+  </div>
+  <div class="actions"><button type="submit">Show</button> <a href="/graph?source={{ source|urlencode }}">Clear</a></div>
+</form>
+
+<ul class="legend" aria-label="Legend">
+  <li><span class="key focus"></span> selected</li>
+  <li><span class="key up"></span> ↑ upstream: supplies it</li>
+  <li><span class="key down"></span> ↓ downstream: receives from it</li>
+  {% if changed[0] or changed[1] %}<li><span class="key changed"></span> ✎ changed in this draft</li>{% endif %}
+  {% if run %}<li>line thickness = quantity shipped over the horizon; dotted = approved but not used by this plan</li>{% endif %}
+  {% if material %}<li>only arcs approved for {{ material }} are drawn strongly</li>{% endif %}
+</ul>
+{% if run %}<p>Solved flows of <a href="/runs/{{ run.run_id|q }}">{{ run.run_id }}</a> {% set r = run %}{% include "_run_tag.html" %}</p>{% endif %}
+{% if changes %}<p>{{ changes|length }} field change{{ 's' if changes|length != 1 }} in this draft touch {{ changed[0]|length }} site{{ 's' if changed[0]|length != 1 }}; see <a href="/datasets/{{ lineage|q }}">the draft</a>.</p>{% endif %}
+
+<div class="graph-wrap">
+<svg class="graph" viewBox="0 0 {{ view.width }} {{ view.height }}" width="{{ view.width }}" height="{{ view.height }}"
+     role="group" aria-label="Supply network of {{ source }}, tiers left to right. Each site is a link: select it to trace it.">
+  {% for x, name in view.columns %}<text class="col" x="{{ x }}" y="18">{{ name }}</text>{% endfor %}
+  <g class="arcs">
+  {% for a in view.arcs %}
+    <path d="{{ a.d }}" class="arc {{ a.role }}{% if a.changed %} changed{% endif %}{% if a.quantity == 0 %} unused{% endif %}" stroke-width="{{ a.width }}">
+      <title>{{ a.from }} → {{ a.to }}: {{ a.materials|join(', ') }}{% if a.quantity is not none %}; shipped {{ a.quantity }}{% endif %}{% if a.changed %}; changed in draft{% endif %}</title>
+    </path>
+  {% endfor %}
+  </g>
+  {% for n in view.nodes %}
+  {% set mark = '★ ' if n.role == 'focus' else ('↑ ' if n.role == 'up' else ('↓ ' if n.role == 'down' else '')) %}
+  <a href="{{ link(n.id) }}" class="node {{ n.role }}{% if n.changed %} changed{% endif %}"
+     aria-label="{{ n.id }} {{ n.name }}, {{ tiers[n.tier] }}{% if n.role == 'focus' %}, selected{% elif n.role == 'up' %}, upstream{% elif n.role == 'down' %}, downstream{% endif %}{% if n.changed %}, changed in draft{% endif %}">
+    <title>{{ n.id }} · {{ n.name }}</title>
+    <rect x="{{ n.x }}" y="{{ n.y }}" width="{{ view.box_w }}" height="{{ view.box_h }}" rx="5"></rect>
+    <text x="{{ n.x + 8 }}" y="{{ n.y + 14 }}" class="id">{{ mark }}{{ n.id }}{% if n.changed %} ✎{% endif %}</text>
+    <text x="{{ n.x + 8 }}" y="{{ n.y + 27 }}" class="name">{{ n.name|truncate(27, true, '…', 0) }}</text>
+  </a>
+  {% endfor %}
+</svg>
+</div>
+
+<div class="graph-panels">
+<section aria-labelledby="facts-h">
+{% if found and found[0] == 'node' %}
+  {% set n = facts.node %}
+  <h2 id="facts-h">{{ n.node_id }} · {{ n.node_name }}</h2>
+  <p><a href="/datasets/{{ lineage|q }}/network_nodes/{{ n.node_id|q }}">Record and history</a>{% if facts.supplier %} · supplier <a href="{{ link(facts.supplier.supplier_id) }}">{{ facts.supplier.supplier_name }}</a>{% endif %}</p>
+  <table><tbody>
+    <tr><th scope="row">Type, tier</th><td>{{ n.node_type }}, {{ tiers[n.node_tier] }}</td></tr>
+    <tr><th scope="row">Location</th><td>{{ n.country_code }} · {{ n.region_code }} · {{ n.timezone }}</td></tr>
+    <tr><th scope="row">Site risk score</th><td>{{ n.site_risk_score }}</td></tr>
+    <tr><th scope="row">Processing / external boundary</th><td>{{ 'yes' if n.processing_capability_flag else 'no' }} / {{ 'yes' if n.external_boundary_flag else 'no' }}</td></tr>
+    {% if facts.supplier %}<tr><th scope="row">Supplier risk</th><td>financial {{ facts.supplier.financial_risk_band }}, recovery {{ facts.supplier.recovery_time_weeks }} weeks</td></tr>{% endif %}
+    {% if facts.plant %}<tr><th scope="row">Plant</th><td>{{ facts.plant.primary_role }}; priority weight {{ facts.plant.plant_priority_weight }}</td></tr>{% endif %}
+  </tbody></table>
+  {% if facts.demand %}<h3>Demand over the horizon</h3>
+  <table><thead><tr><th scope="col">Material</th><th scope="col" class="num">Quantity</th><th scope="col">Trace</th></tr></thead>
+  <tbody>{% for m, name, qty in facts.demand %}<tr><td>{{ m }} {{ name }}</td><td class="num">{{ qty }}</td>
+    <td><a href="/graph?{{ {'source': source, 'q': n.node_id, 'material': m, 'run': run.run_id if run else ''}|urlencode }}">where it comes from</a></td></tr>{% endfor %}</tbody></table>{% endif %}
+  {% if facts.makes %}<h3>Makes</h3><ul>{% for r in facts.makes %}<li>{{ r.output }} {{ r.output_name }} from {% for m, name in r.inputs %}{{ m }}{{ ', ' if not loop.last }}{% endfor %} <span class="note">({{ r.recipe_id }})</span></li>{% endfor %}</ul>{% endif %}
+  {% if facts.buys %}<h3>Approved to buy</h3><table><thead><tr><th scope="col">From</th><th scope="col">Material</th><th scope="col">Status</th><th scope="col" class="num">Max share</th></tr></thead>
+  <tbody>{% for s, m, name, st, share in facts.buys %}<tr><td><a href="{{ link(s) }}">{{ s }}</a></td><td>{{ m }} {{ name }}</td><td>{{ st }}</td><td class="num">{{ share if share is not none else '—' }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  {% if facts.sells %}<h3>Approved to sell</h3><table><thead><tr><th scope="col">To</th><th scope="col">Material</th><th scope="col">Status</th><th scope="col" class="num">Max share</th></tr></thead>
+  <tbody>{% for b, m, name, st, share in facts.sells %}<tr><td><a href="{{ link(b) }}">{{ b }}</a></td><td>{{ m }} {{ name }}</td><td>{{ st }}</td><td class="num">{{ share if share is not none else '—' }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  {% set lanes = facts.lanes_in + facts.lanes_out %}
+  {% if lanes %}<h3>Shipping lanes</h3><table><thead><tr><th scope="col">Lane</th><th scope="col">From → to</th><th scope="col">Mode</th><th scope="col" class="num">Transit days</th><th scope="col" class="num">Weekly capacity</th><th scope="col" class="num">Reliability</th></tr></thead>
+  <tbody>{% for l in lanes %}<tr><td>{{ l.lane_id }}{% if l.expedited_flag %} <span class="tag warn">expedited</span>{% endif %}</td><td>{{ l.origin_node_id }} → {{ l.destination_node_id }}</td><td>{{ l.transport_mode }}</td><td class="num">{{ l.base_transit_days }}</td><td class="num">{{ l.weekly_capacity }}</td><td class="num">{{ l.reliability_score }}</td></tr>{% endfor %}</tbody></table>{% endif %}
+  {% if node_flows %}<h3>Shipped in this plan</h3><table><thead><tr><th scope="col">Direction</th><th scope="col">Site</th><th scope="col" class="num">Quantity</th></tr></thead>
+  <tbody>{% for s, qty in node_flows['in'] %}<tr><td>in from</td><td><a href="{{ link(s) }}">{{ s }}</a></td><td class="num">{{ qty }}</td></tr>{% endfor %}
+  {% for b, qty in node_flows['out'] %}<tr><td>out to</td><td><a href="{{ link(b) }}">{{ b }}</a></td><td class="num">{{ qty }}</td></tr>{% endfor %}</tbody></table>
+  {% if not node_flows['in'] and not node_flows['out'] %}<p class="note">This plan ships nothing to or from this site.</p>{% endif %}{% endif %}
+  {% set mine = [] %}{% for c in changes if n.node_id in (c.business_key ~ ' ' ~ (c.old_value or '') ~ ' ' ~ (c.new_value or '')) %}{% set _ = mine.append(c) %}{% endfor %}
+  {% if mine %}<h3>Changed in this draft</h3><ul>{% for c in mine %}<li>{{ c.change_type }} {{ c.master_name }} {{ c.business_key }} {{ c.field_name }}: {{ c.old_value or '—' }} → {{ c.new_value or '—' }}</li>{% endfor %}</ul>{% endif %}
+{% elif found and found[0] == 'supplier' %}
+  {% set s = g.suppliers[found[1]] %}
+  <h2 id="facts-h">{{ s.supplier_id }} · {{ s.supplier_name }}</h2>
+  <p><a href="/datasets/{{ lineage|q }}/supplier_organisations/{{ s.supplier_id|q }}">Record and history</a></p>
+  <table><tbody>
+    <tr><th scope="row">Headquarters</th><td>{{ s.hq_country_code }} · {{ s.region_code }}</td></tr>
+    <tr><th scope="row">Financial risk</th><td>{{ s.financial_risk_band }}</td></tr>
+    <tr><th scope="row">Recovery time</th><td>{{ s.recovery_time_weeks }} weeks</td></tr>
+    <tr><th scope="row">Open-cost programme</th><td>{{ 'yes' if s.open_cost_participant_flag else 'no' }}</td></tr>
+  </tbody></table>
+  <h3>Sites</h3><ul>{% for n in g.focus_nodes('supplier', s.supplier_id)|sort %}<li><a href="{{ link(n) }}">{{ n }} {{ g.nodes[n].node_name }}</a> ({{ tiers[g.nodes[n].node_tier] }})</li>{% endfor %}</ul>
+{% elif found and found[0] == 'material' %}
+  {% set m = g.materials[found[1]] %}
+  <h2 id="facts-h">{{ m.material_id }} · {{ m.material_name }}</h2>
+  <p><a href="/datasets/{{ lineage|q }}/materials/{{ m.material_id|q }}">Record and history</a></p>
+  <table><tbody>
+    <tr><th scope="row">Stage, family</th><td>{{ m.material_stage }}, {{ m.material_family }}</td></tr>
+    <tr><th scope="row">Criticality</th><td>{{ m.criticality_class }}</td></tr>
+    <tr><th scope="row">Unit</th><td>{{ m.uom }}</td></tr>
+  </tbody></table>
+  <p>Highlighted: every site that makes, buys or sells it, with what it is made from (upstream) and what it goes into (downstream).</p>
+{% else %}
+  <h2 id="facts-h">Explore the network</h2>
+  <p>Select a site in the graph, or search above, to see its facts and trace what supplies it and what it supplies.
+     For a plant, the demand table traces each part back through the components it is made from.</p>
+{% endif %}
+</section>
+
+<section aria-labelledby="trace-h">
+  <h2 id="trace-h">Trace{% if material %} of {{ material }}{% endif %}</h2>
+  {% if found %}
+  <h3>↑ Upstream ({{ view.upstream|length }})</h3>
+  {% if view.upstream %}<ul class="trace">{% for n in view.upstream %}<li><a href="{{ link(n) }}">{{ n }}</a> {{ g.nodes[n].node_name }} <span class="note">{{ tiers[g.nodes[n].node_tier] }}</span></li>{% endfor %}</ul>{% else %}<p class="note">None.</p>{% endif %}
+  <h3>↓ Downstream ({{ view.downstream|length }})</h3>
+  {% if view.downstream %}<ul class="trace">{% for n in view.downstream %}<li><a href="{{ link(n) }}">{{ n }}</a> {{ g.nodes[n].node_name }} <span class="note">{{ tiers[g.nodes[n].node_tier] }}</span></li>{% endfor %}</ul>{% else %}<p class="note">None.</p>{% endif %}
+  {% else %}<p class="note">Nothing selected.</p>{% endif %}
+</section>
+</div>
+{% endblock %}

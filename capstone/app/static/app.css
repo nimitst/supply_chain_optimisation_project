@@ -30,3 +30,30 @@ button { font: inherit; font-weight:600; padding:6px 14px; border-radius:4px; bo
 button.secondary { background:#fff; color: var(--accent); }
 .grid { display:grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 4px 20px; }
 pre { background: var(--panel); padding: 10px; overflow:auto; font-size: 12px; }
+/* Supply graph */
+.graph-controls { display:flex; flex-wrap:wrap; gap: 4px 16px; align-items:flex-end; }
+.graph-controls input, .graph-controls select { min-width: 220px; max-width: 300px; }
+.graph-controls .actions { padding-bottom: 2px; }
+.legend { display:flex; flex-wrap:wrap; gap: 4px 18px; list-style:none; padding:0; margin: 12px 0 4px; font-size:13px; color: var(--muted); }
+.legend .key { display:inline-block; width:22px; height:12px; border-radius:3px; border:2px solid var(--line); vertical-align:middle; }
+.legend .key.focus { border-color: var(--ink); border-width:3px; } .legend .key.up { border-color: var(--accent); background:#ddeaff; }
+.legend .key.down { border-color: var(--ok); background:#dafbe1; border-style: dashed; } .legend .key.changed { border-color:#bc4c00; background:#fff1e5; }
+.graph-wrap { overflow-x:auto; border:1px solid var(--line); border-radius:6px; margin: 8px 0 16px; }
+svg.graph { display:block; font-size:11px; }
+svg.graph text.col { font-weight:600; fill: var(--muted); font-size:12px; }
+svg.graph .arc { fill:none; stroke:#8c959f; opacity:.65; }
+svg.graph .arc.dim { opacity:.12; } svg.graph .arc.unused { stroke-dasharray: 2 3; opacity:.35; }
+svg.graph .arc.up { stroke: var(--accent); opacity:.9; } svg.graph .arc.down { stroke: var(--ok); opacity:.9; stroke-dasharray: 6 3; }
+svg.graph .arc.changed { stroke:#bc4c00; opacity:1; }
+svg.graph .node rect { fill:#fff; stroke:#8c959f; stroke-width:1.2; }
+svg.graph .node text { fill: var(--ink); } svg.graph .node text.id { font-weight:600; }
+svg.graph .node.dim { opacity:.35; }
+svg.graph .node.up rect { fill:#ddeaff; stroke: var(--accent); stroke-width:2; }
+svg.graph .node.down rect { fill:#dafbe1; stroke: var(--ok); stroke-width:2; stroke-dasharray: 5 2; }
+svg.graph .node.focus rect { fill:#fff8c5; stroke: var(--ink); stroke-width:3; }
+svg.graph .node.changed rect { stroke:#bc4c00; stroke-width:2.5; }
+svg.graph .node:hover rect, svg.graph .node:focus rect { stroke: var(--accent); stroke-width:3; }
+svg.graph a.node:focus { outline:none; } svg.graph a.node:focus-visible rect { stroke-width:4; }
+.graph-panels { display:grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; }
+.graph-panels h3 { font-size:15px; margin: 16px 0 4px; }
+ul.trace { padding-left: 18px; margin: 4px 0; font-size:14px; }

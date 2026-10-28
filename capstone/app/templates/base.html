@@ -16,6 +16,7 @@
     {% set here = request.url.path %}
     <a href="/" {% if here == '/' %}aria-current="page"{% endif %}>Home</a>
     <a href="/datasets" {% if here.startswith('/datasets') %}aria-current="page"{% endif %}>Datasets</a>
+    <a href="/graph" {% if here.startswith('/graph') %}aria-current="page"{% endif %}>Supply graph</a>
     <a href="/policies" {% if here.startswith('/policies') %}aria-current="page"{% endif %}>Policies</a>
     <a href="/runs" {% if here.startswith('/runs') %}aria-current="page"{% endif %}>Solve runs</a>
   </nav>

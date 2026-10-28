@@ -64,6 +64,13 @@ def test_datasets_and_record_history(client):
     assert "Save new version" in page and "imported from source package BASE" in page
 
 
+def test_supply_graph_locates_and_traces(client):
+    login(client)
+    page = client.get("/graph", params={"q": "Dortmund", "material": "MAT-0029"}).text
+    assert "NODE-0036 · Dortmund" in page and "Upstream (" in page and "where it comes from" in page
+    assert "Nothing called" in client.get("/graph", params={"q": "no such site"}).text
+
+
 def test_edit_becomes_draft_then_publish(client, conn):
     login(client)
     v = next(r for r in mr.current(conn, "BASE", "supply_contracts") if r["business_key"] == "CTR-00016")

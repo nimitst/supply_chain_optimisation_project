@@ -1,0 +1,308 @@
+"""JSON API for the JavaScript front end (CAP-N-001). Same services, same authority checks
+and same wording as the HTML pages; interactive documentation at /api/docs.
+
+Authentication is the same signed session cookie as the pages (SameSite=Strict). Every
+request that changes something must be sent as application/json: a browser can't send
+that cross-site without a CORS preflight, which this API never grants, so another site
+can't make a signed-in user's browser change data (CSRF).
+
+Errors come back as {"detail": "<actionable sentence>"} with
+  401 not signed in · 403 role missing · 404 unknown · 409 someone changed it first ·
+  422 validation failed · 400 any other refusal
+"""
+import json
+import math
+from datetime import date, datetime, time, timezone
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi.responses import JSONResponse
+from psycopg.types.range import Range
+from pydantic import BaseModel, Field
+
+from capstone.app import common, graph
+from capstone.app.common import ERRORS, GraphUnavailable, explain, get_conn
+from capstone.db import authority, drafts
+from capstone.db import masters as mr
+from capstone.db import policy as pol
+from capstone.db import publish as pb
+from capstone.db import users
+from capstone.db.dictionary import raw_masters
+from capstone.jobs import runs
+
+
+def plain(value):
+    """Database and graph values as JSON: dates as ISO strings, ranges as {lower, upper},
+    sets and tuples as lists, NaN as null."""
+    if isinstance(value, dict):
+        return {str(k) if not isinstance(k, tuple) else "|".join(k): plain(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple, set, frozenset)):
+        items = [plain(v) for v in value]
+        return sorted(items, key=str) if isinstance(value, (set, frozenset)) else items
+    if isinstance(value, (datetime, date)):
+        return value.isoformat()
+    if isinstance(value, Range):
+        return {"lower": plain(value.lower), "upper": plain(value.upper)}
+    if isinstance(value, Decimal):
+        return float(value)
+    if isinstance(value, float) and math.isnan(value):
+        return None
+    return value
+
+
+STATUS = {authority.NotAuthorised: 403, mr.StaleWrite: 409, mr.ValidationFailed: 422, KeyError: 404}
+
+
+def refuse(e):
+    status = next((code for kind, code in STATUS.items() if isinstance(e, kind)), 400)
+    return HTTPException(status, explain(e) if status != 404 else str(e).strip("'\""))
+
+
+def api_actor(request: Request):
+    who = request.session.get("actor")
+    if not who:
+        raise HTTPException(401, "Sign in first.")
+    return who
+
+
+def json_only(request: Request):
+    """CSRF defence for changes: only same-origin JavaScript can send application/json."""
+    if not request.headers.get("content-type", "").startswith("application/json"):
+        raise HTTPException(415, "Send changes as application/json.")
+
+
+router = APIRouter(prefix="/api")
+writes = [Depends(json_only)]
+
+
+# =============================================================================
+# Session
+# =============================================================================
+class Login(BaseModel):
+    actor_id: str
+    password: str
+
+
+def _me(conn, who):
+    return {"actor": who, "roles": sorted(authority.roles_of(conn, who))}
+
+
+@router.get("/session")
+def session(conn=Depends(get_conn), who=Depends(api_actor)):
+    return _me(conn, who)
+
+
+@router.post("/session", dependencies=writes)
+def sign_in(body: Login, request: Request, conn=Depends(get_conn)):
+    who = users.authenticate(conn, body.actor_id.strip(), body.password)
+    if not who:
+        raise HTTPException(401, "That user name and password don't match an active account.")
+    request.session.clear()
+    request.session["actor"] = who
+    return _me(conn, who)
+
+
+@router.delete("/session", status_code=204)
+def sign_out(request: Request):
+    request.session.clear()
+
+
+# =============================================================================
+# Datasets, records and the draft (CAP-F-001..F-004, D-003..D-012)
+# =============================================================================
+@router.get("/datasets")
+def dataset_list(conn=Depends(get_conn), who=Depends(api_actor)):
+    return plain(common.lineages(conn))
+
+
+@router.get("/datasets/{lineage}")
+def dataset(lineage: str, conn=Depends(get_conn), who=Depends(api_actor)):
+    versions = conn.execute(f"SELECT {', '.join(pb.VERSION_COLUMNS)} FROM master.published_version"
+                            " WHERE lineage_id = %s ORDER BY version_number DESC", (lineage,)).fetchall()
+    counts = dict(conn.execute("SELECT master_name, count(*) FROM master.record_version WHERE lineage_id = %s"
+                               " AND superseded_at IS NULL AND active_flag GROUP BY 1", (lineage,)).fetchall())
+    if not versions and not counts:
+        raise HTTPException(404, f"No dataset called {lineage}.")
+    return plain({"lineage_id": lineage, "versions": [dict(zip(pb.VERSION_COLUMNS, v)) for v in versions],
+                  "draft": drafts.pending(conn, lineage),
+                  "masters": [{"name": m, "current_records": counts.get(m, 0)} for m in sorted(raw_masters())]})
+
+
+class Publish(BaseModel):
+    purpose: str = Field(min_length=3)
+
+
+@router.post("/datasets/{lineage}/versions", status_code=201, dependencies=writes)
+def publish(lineage: str, body: Publish, conn=Depends(get_conn), who=Depends(api_actor)):
+    try:
+        return {"dataset_version_id": pb.publish(conn, lineage, who, body.purpose)}
+    except ERRORS as e:
+        raise refuse(e)
+
+
+class Withdraw(BaseModel):
+    reason: str = Field(min_length=3)
+
+
+@router.post("/dataset-versions/{version_id}/withdraw", dependencies=writes)
+def withdraw(version_id: str, body: Withdraw, conn=Depends(get_conn), who=Depends(api_actor)):
+    try:
+        pb.withdraw(conn, version_id, who, body.reason)
+    except ERRORS as e:
+        raise refuse(e)
+    return {"dataset_version_id": version_id, "withdrawn": True}
+
+
+def _master(master):
+    if master not in raw_masters():
+        raise HTTPException(404, f"No master called {master}.")
+
+
+@router.get("/datasets/{lineage}/masters/{master}")
+def records(lineage: str, master: str, q: str = "", limit: int = 200, conn=Depends(get_conn),
+            who=Depends(api_actor)):
+    _master(master)
+    rows = [r for r in mr.current(conn, lineage, master) if q.lower() in r["business_key"].lower()]
+    return plain({"lineage_id": lineage, "master": master, "key": raw_masters()[master]["key"],
+                  "columns": list(mr.row_schema(master)["properties"]), "total": len(rows),
+                  "records": rows[:max(1, min(limit, 1000))]})
+
+
+@router.get("/datasets/{lineage}/masters/{master}/records/{key:path}")
+def record(lineage: str, master: str, key: str, conn=Depends(get_conn), who=Depends(api_actor)):
+    _master(master)
+    current = [r for r in mr.current(conn, lineage, master) if r["business_key"] == key]
+    history = mr.history(conn, lineage, master, key)
+    if not current and not history:
+        raise HTTPException(404, f"No {master} record {key} in {lineage}.")
+    schema = mr.row_schema(master)["properties"]
+    fields = [{"name": n, "type": spec["type"], "enum": spec.get("enum"), "key": n in raw_masters()[master]["key"]}
+              for n, spec in schema.items()]
+    return plain({"current": current[0] if current else None, "history": history, "fields": fields})
+
+
+class Revise(BaseModel):
+    expected_version_id: str
+    content: dict
+    reason: str = Field(min_length=3)
+    effective_from: date | None = None
+
+
+@router.post("/datasets/{lineage}/masters/{master}/records/{key:path}/versions", status_code=201,
+             dependencies=writes)
+def revise(lineage: str, master: str, key: str, body: Revise, conn=Depends(get_conn), who=Depends(api_actor)):
+    """Save a new version of a record into the draft. `expected_version_id` is the version the
+    user edited; if someone saved a newer one meanwhile, the answer is 409."""
+    _master(master)
+    try:
+        content = mr.typed_row(master, {c: pb._cell(body.content.get(c)) for c in mr.row_schema(master)["properties"]})
+        start = datetime.combine(body.effective_from, time.min, timezone.utc) if body.effective_from else None
+        mr.update(conn, body.expected_version_id, content, who, body.reason, effective_from=start)
+    except ERRORS as e:
+        raise refuse(e)
+    return plain([r for r in mr.current(conn, lineage, master) if r["business_key"] == key][:1] or [None])[0]
+
+
+class Retire(BaseModel):
+    expected_version_id: str
+    reason: str = Field(min_length=3)
+
+
+@router.post("/datasets/{lineage}/masters/{master}/records/{key:path}/retire", dependencies=writes)
+def retire(lineage: str, master: str, key: str, body: Retire, conn=Depends(get_conn), who=Depends(api_actor)):
+    _master(master)
+    try:
+        mr.retire(conn, body.expected_version_id, who, body.reason)
+    except ERRORS as e:
+        raise refuse(e)
+    return {"business_key": key, "retired": True}
+
+
+# =============================================================================
+# Policies and solve runs (CAP-F-014, F-018, F-025, N-005)
+# =============================================================================
+@router.get("/policies")
+def policies(conn=Depends(get_conn), who=Depends(api_actor)):
+    rows = conn.execute(f"SELECT {', '.join(pol.COLUMNS)} FROM governance.policy_configuration"
+                        " ORDER BY name, version_number DESC").fetchall()
+    return plain([dict(zip(pol.COLUMNS, r)) for r in rows])
+
+
+def _run(r):
+    return {**r, "label": runs.label(r)}
+
+
+@router.get("/runs")
+def run_list(limit: int = 30, conn=Depends(get_conn), who=Depends(api_actor)):
+    versions, policy_ids = common.run_choices(conn)
+    return plain({"runs": [_run(r) for r in runs.recent(conn, max(1, min(limit, 200)))],
+                  "can_solve": {"dataset_versions": versions, "policies": policy_ids}})
+
+
+class Submit(BaseModel):
+    version_id: str
+    policy_id: str
+    purpose: str = Field(min_length=3)
+
+
+@router.post("/runs", status_code=202, dependencies=writes)
+def submit(body: Submit, conn=Depends(get_conn), who=Depends(api_actor)):
+    """Queue a solve. 202: the worker picks it up; poll GET /api/runs/{run_id} for progress."""
+    try:
+        run_id = runs.submit(conn, body.version_id, body.policy_id, who, body.purpose)
+    except ERRORS as e:
+        raise refuse(e)
+    return plain(_run(runs.status(conn, run_id)))
+
+
+@router.get("/runs/{run_id}")
+def run(run_id: str, conn=Depends(get_conn), who=Depends(api_actor)):
+    try:
+        d = common.run_detail(conn, run_id)
+    except KeyError as e:
+        raise refuse(e)
+    d["run"] = _run(d["run"])
+    d["events"] = [dict(zip(("occurred_at", "from_state", "to_state", "message"), e)) for e in d["events"]]
+    return plain(d)
+
+
+class Cancel(BaseModel):
+    reason: str = Field(min_length=3)
+
+
+@router.post("/runs/{run_id}/cancel", dependencies=writes)
+def cancel(run_id: str, body: Cancel, conn=Depends(get_conn), who=Depends(api_actor)):
+    try:
+        runs.cancel(conn, run_id, who, body.reason)
+    except ERRORS as e:
+        raise refuse(e)
+    return plain(_run(runs.status(conn, run_id)))
+
+
+# =============================================================================
+# Supply graph (CAP-F-011..F-013)
+# =============================================================================
+@router.get("/graph")
+def supply_graph(source: str = "", q: str = "", material: str = "", run: str = "", conn=Depends(get_conn),
+                 who=Depends(api_actor)):
+    """The network laid out in tier columns, with the trace of `q` (optionally following one
+    `material`), solved flows of `run`, and draft changes when `source` is 'draft:<lineage>'."""
+    try:
+        ctx = common.graph_context(conn, source, q, material, run)
+    except GraphUnavailable as e:
+        raise HTTPException(404, str(e))
+    g = ctx.pop("g")
+    ctx["run"] = _run(ctx["run"]) if ctx["run"] else None
+    ctx["solved"] = [{"run_id": r["run_id"], "label": runs.label(r)} for r in ctx["solved"]]
+    ctx["changed"] = {"nodes": ctx["changed"][0], "arcs": [list(a) for a in ctx["changed"][1]]}
+    ctx["found"] = {"kind": ctx["found"][0], "id": ctx["found"][1]} if ctx["found"] else None
+    ctx["tiers"] = graph.TIER_LABELS
+    ctx["entities"] = [{"id": i, "label": label} for i, label in g.entities()]
+    ctx["materials"] = [{"id": m, "name": r["material_name"]} for m, r in sorted(g.materials.items())]
+    if ctx["found"] and ctx["found"]["kind"] == "supplier":
+        ctx["supplier"] = {**g.suppliers[ctx["found"]["id"]],
+                           "sites": sorted(g.focus_nodes("supplier", ctx["found"]["id"]))}
+    if ctx["found"] and ctx["found"]["kind"] == "material":
+        ctx["material_facts"] = g.materials[ctx["found"]["id"]]
+    ctx["node_names"] = {n: r["node_name"] for n, r in g.nodes.items()}
+    return JSONResponse(json.loads(json.dumps(plain(ctx), default=str)))
