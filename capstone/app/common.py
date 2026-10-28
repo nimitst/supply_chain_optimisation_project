@@ -1,0 +1,144 @@
+"""What the HTML pages (main.py) and the JSON API (api.py) share: the database connection
+per request, error wording, and the queries behind each screen. Keeping them here means
+both front ends show the same data and refuse the same things in the same words."""
+import json
+from pathlib import Path
+
+from capstone.app import graph
+from capstone.db import authority, drafts
+from capstone.db import masters as mr
+from capstone.db import publish as pb
+from capstone.db.connection import connect
+from capstone.jobs import runs
+
+
+def get_conn():
+    conn = connect(autocommit=True)
+    try:
+        yield conn
+    finally:
+        conn.close()
+
+
+def explain(e):
+    """An actionable sentence for every refusal the services can raise (CAP-N-004)."""
+    if isinstance(e, authority.NotAuthorised):
+        return f"Not allowed: {e}. Ask an administrator for the role if you need it."
+    if isinstance(e, mr.StaleWrite):
+        return "Someone changed this record after you opened it. Reload the page to see their change, then retry."
+    if isinstance(e, mr.ValidationFailed):
+        return "Not saved, the data failed validation: " + "; ".join(e.errors[:5])
+    return f"Not done: {e}"
+
+
+ERRORS = (authority.NotAuthorised, mr.StaleWrite, mr.ValidationFailed, ValueError, KeyError)
+
+
+# =============================================================================
+# Datasets and runs
+# =============================================================================
+def lineages(conn):
+    rows = conn.execute("""
+        SELECT r.lineage_id, max(r.source_package_id), count(*) FILTER (WHERE r.superseded_at IS NULL AND r.active_flag),
+               count(*), max(r.recorded_at), sp.dataset_sha256, sp.loaded_at
+        FROM master.record_version r LEFT JOIN raw.source_package sp ON sp.package_id = r.source_package_id
+        GROUP BY r.lineage_id, sp.dataset_sha256, sp.loaded_at ORDER BY r.lineage_id""").fetchall()
+    out = []
+    for lineage, package, current, versions, last, sha, loaded in rows:
+        published = conn.execute("SELECT dataset_version_id, withdrawn_at FROM master.published_version"
+                                 " WHERE lineage_id = %s ORDER BY version_number DESC", (lineage,)).fetchall()
+        out.append({"lineage_id": lineage, "package": package, "current": current, "versions": versions,
+                    "last_change": last, "sha": sha, "loaded": loaded,
+                    "latest": next((v for v, w in published if not w), None), "published": len(published)})
+    return out
+
+
+def run_choices(conn):
+    """(published versions, policy configurations) a new solve may use."""
+    versions = [r[0] for r in conn.execute("SELECT dataset_version_id FROM master.published_version"
+                                           " WHERE withdrawn_at IS NULL ORDER BY lineage_id, version_number DESC")]
+    policies = [r[0] for r in conn.execute("SELECT policy_configuration_id FROM governance.policy_configuration"
+                                           " WHERE withdrawn_at IS NULL ORDER BY name, version_number DESC")]
+    return versions, policies
+
+
+def run_detail(conn, run_id):
+    """A run with its state history and evaluation files. Raises KeyError for an unknown run."""
+    run = runs.status(conn, run_id)
+    events = conn.execute("SELECT occurred_at, from_state, to_state, message FROM solve.run_event"
+                          " WHERE run_id = %s ORDER BY event_id", (run_id,)).fetchall()
+    detail = {"run": run, "events": events, "evidence": [], "metrics": None, "bench": None, "exceptions": None}
+    if run["artifact_dir"] and Path(run["artifact_dir"]).is_dir():
+        d = Path(run["artifact_dir"])
+        detail["evidence"] = sorted(str(p.relative_to(d)) for p in d.rglob("*")
+                                    if p.is_file() and "inputs" not in p.parts)
+        for name, key in (("metrics.json", "metrics"), ("base_benchmark_reproduction.json", "bench"),
+                          ("policy_exceptions.json", "exceptions")):
+            f = d / "evaluation" / name
+            if f.exists():
+                detail[key] = json.loads(f.read_text())
+    return detail
+
+
+# =============================================================================
+# Supply graph
+# =============================================================================
+_graphs = {}            # published versions never change, so their graphs are built once
+
+
+class GraphUnavailable(LookupError):
+    pass
+
+
+def graph_for(conn, source):
+    """(SupplyGraph, lineage, draft changes) for 'BASE@v1' or 'draft:BASE'."""
+    if source.startswith("draft:"):
+        lineage = source.split(":", 1)[1]
+        return graph.SupplyGraph(mr.MasterLineage(lineage, conn)), lineage, drafts.pending(conn, lineage)["changes"]
+    if source not in _graphs:
+        _graphs[source] = graph.SupplyGraph(pb.PublishedVersion(source, conn, allow_withdrawn=True))
+    return _graphs[source], pb.get_version(conn, source)["lineage_id"], []
+
+
+def graph_context(conn, source="", q="", material="", run=""):
+    """Everything the graph screen shows. Raises GraphUnavailable when there is nothing to draw."""
+    versions = run_choices(conn)[0]
+    all_lineages = [r[0] for r in conn.execute("SELECT DISTINCT lineage_id FROM master.record_version ORDER BY 1")]
+    solved = [r for r in runs.recent(conn, 50) if r["state"] == "SUCCEEDED"]
+    chosen_run, flows, error = None, None, None
+    if run:
+        try:
+            chosen_run = runs.status(conn, run)
+        except KeyError as e:
+            error = str(e)
+        else:
+            source = chosen_run["dataset_version_id"]      # a result is shown on the data it was solved with
+    source = source or (versions[0] if versions else "")
+    if not source:
+        raise GraphUnavailable("Publish a dataset version first; the graph shows a published version or a draft.")
+    try:
+        g, lineage, changes = graph_for(conn, source)
+    except (KeyError, mr.ValidationFailed) as e:
+        raise GraphUnavailable(f"Can't show {source}: {e}") from e
+
+    found = g.resolve(q) if q else None
+    if q and not found:
+        error = f"Nothing called “{q}” in {source}. Try an ID such as NODE-0001, a supplier or a material name."
+    material = material if material in g.materials else ""
+    if found and found[0] == "material":
+        material = found[1]
+    focus = g.focus_nodes(*found) if found else set()
+    if chosen_run:
+        flows = g.flows(chosen_run["artifact_dir"] or "")
+        if flows is None:
+            error = f"{run} has no shipments file in {chosen_run['artifact_dir']}, so its flows can't be shown."
+    changed = g.affected(changes) if changes else (set(), set())
+    facts = g.node_facts(found[1]) if found and found[0] == "node" else None
+    node_flows = None
+    if facts and flows:
+        node_flows = {"in": sorted(((s, round(f["quantity"], 2)) for (s, b), f in flows.items() if b == found[1])),
+                      "out": sorted(((b, round(f["quantity"], 2)) for (s, b), f in flows.items() if s == found[1]))}
+    return {"g": g, "view": g.view(focus, material or None, flows, changed), "source": source, "lineage": lineage,
+            "versions": versions, "lineages": all_lineages, "solved": solved, "run": chosen_run, "q": q,
+            "found": found, "material": material, "facts": facts, "node_flows": node_flows, "changes": changes,
+            "changed": changed, "error": error}

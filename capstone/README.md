@@ -16,6 +16,7 @@ capstone/
 │   ├── fixture_model.py         full fixture: quantities (layer 1) + values (layer 2)
 │   ├── fixture_t4_t3.py         first small model: Tier 4 -> Tier 3 lanes only
 │   └── check_control_totals.py  compares the fixture model with the 105 published control totals
+├── docs/               process flow and software architecture (Mermaid diagrams)
 ├── evidence/
 │   └── writer.py                writes the per-run output files
 ├── validation/
@@ -191,6 +192,19 @@ uvicorn capstone.app.main:app --reload               # then open http://127.0.0.
 
 The app starts the solve worker itself and stops it on shutdown. To run the worker
 separately instead, start the app with `CAP001_START_WORKER=0`.
+
+### React app and JSON API
+
+The interface is moving to a React app (`frontend/`) in stages. It talks to the JSON API
+under `/api` (documentation at http://127.0.0.1:8000/api/docs), which calls the same
+services as the server pages. Screens not moved yet are still the server pages.
+
+```bash
+cd frontend && npm install          # once
+npm run dev                         # http://localhost:5173/app/ (FastAPI must be running on :8000)
+npm run build                       # FastAPI then serves it at http://127.0.0.1:8000/app/
+npm run lint
+```
 
 ### Docker
 
