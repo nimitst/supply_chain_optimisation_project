@@ -11,6 +11,10 @@ __pycache__/
 # Solve-run output lives on a volume, not in the image
 capstone/artifacts/
 
+# The React app is built inside the image (see Dockerfile), never copied from this machine
+frontend/node_modules/
+frontend/dist/
+
 # Not needed to run the app
 .git/
 .vscode/
