@@ -502,8 +502,10 @@ def validate(run_dir, data_dir):
         ck.bound("STORAGE_CAPACITY", "POOL", f"{n}|{k}", t, x.closing_quantity, "<=", float(cap))
         if p.safety_stock_quantity > 0:
             res = (policy or {}).get("resilience", {})
+            listed = res.get("soft_safety_stock_pools")         # none listed: every SOFT pool
             enforced_soft = (p.safety_stock_treatment == "SOFT" and "SOFT" in res.get("enforce_safety_stock", [])
-                             and t >= res.get("soft_safety_stock_from_period", "P99"))
+                             and t >= res.get("soft_safety_stock_from_period", "P99")
+                             and (not listed or f"{n}/{k}" in listed))
             target = p.safety_stock_quantity * (res.get("safety_stock_multiplier", 1.0) if enforced_soft else 1.0)
             ck.bound(f"SAFETY_STOCK_{p.safety_stock_treatment}", "POOL", f"{n}|{k}", t, x.closing_quantity, ">=",
                      float(target), hard=p.safety_stock_treatment == "HARD" or enforced_soft)

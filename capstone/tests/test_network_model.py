@@ -9,7 +9,7 @@ import pytest
 
 from capstone.evidence import writer
 from capstone.model import network_model as nm
-from capstone.paths import FIXTURE_CONTROL_TOTALS, FIXTURE_INPUTS
+from capstone.paths import DATASETS, FIXTURE_CONTROL_TOTALS, FIXTURE_INPUTS
 from capstone.validation import validate_run
 
 
@@ -78,3 +78,23 @@ def test_lost_quantity_is_caught(run_dir):
 def test_unit_cost_not_weighted_average_is_caught(run_dir):
     tamper(run_dir, "inventory_cost_rollforward.csv", 5, "pool_unit_cost_eur", lambda x: x + 0.5)
     assert any(f.startswith("unit_cost") for f in failures(run_dir))
+
+
+BASE_DATA = DATASETS / "BASE" / "data"
+
+
+@pytest.mark.skipif(not BASE_DATA.exists(), reason="BASE package not present")
+def test_soft_safety_stock_only_at_the_listed_pools():
+    """CAP-F-015: a policy can enforce SOFT safety stock at chosen pools only, and a pool
+    the dataset doesn't hold as SOFT is refused rather than silently ignored."""
+    policy = nm.default_policy()
+    policy["resilience"] = {**policy["resilience"], "enforce_safety_stock": ["HARD", "SOFT"],
+                            "soft_safety_stock_pools": ["NODE-0036/MAT-0033"]}
+    d = nm.load_data(BASE_DATA, nm.check_policy(policy))
+    soft = {(n, k) for n, k, _t in d["safety_floor"] if (n, k) not in d["hard_safety"]}
+    assert soft == {("NODE-0036", "MAT-0033")}
+    assert min(t for n, k, t in d["safety_floor"] if (n, k) == ("NODE-0036", "MAT-0033")) == "P04"
+
+    policy["resilience"]["soft_safety_stock_pools"] = ["NODE-0001/MAT-0001"]
+    with pytest.raises(nm.PolicyError, match="no SOFT safety stock"):
+        nm.load_data(BASE_DATA, policy)
