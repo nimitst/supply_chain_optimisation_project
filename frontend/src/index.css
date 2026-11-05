@@ -67,3 +67,15 @@ form.login input { width: 100%; }
 button:disabled { opacity: .6; cursor: default; }
 [aria-busy="true"] { opacity: .6; transition: opacity .2s; }
 header nav a { white-space: nowrap; }
+/* Runs and comparisons */
+nav.tabs { display:flex; gap: 4px; border-bottom: 1px solid var(--line); margin: 0 0 12px; }
+nav.tabs a { padding: 6px 12px; text-decoration:none; font-weight:600; border:1px solid transparent; border-bottom:none; border-radius: 6px 6px 0 0; }
+nav.tabs a.active { border-color: var(--line); background: var(--bg); margin-bottom:-1px; color: var(--ink); }
+.cards { display:grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin: 12px 0; }
+.card { border:1px solid var(--line); border-radius:6px; padding: 8px 14px; }
+.card h3 { font-size:14px; margin: 4px 0; color: var(--muted); } .card p { margin: 4px 0; }
+ul.tiles { display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; list-style:none; padding:0; margin: 12px 0; }
+ul.tiles li { border:1px solid var(--line); border-radius:6px; padding: 10px 14px; background: var(--panel); display:flex; flex-direction:column; gap:2px; }
+ul.tiles strong { font-size: 20px; font-variant-numeric: tabular-nums; }
+.banner.warn { border-color: var(--warn); background:#fff8c5; }
+.graph-controls select.run-choice { min-width: 0; max-width: none; width: min(520px, 100%); }
