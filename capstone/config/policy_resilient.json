@@ -1,0 +1,39 @@
+{
+  "name": "RESILIENT",
+  "description": "Resilience intervention on an unchanged dataset (CAP-F-015, CAP-F-031): DEFAULT, plus the SOFT safety stock of MAT-0033 at the Dortmund plant (NODE-0036) enforced from P04. v1 enforced every SOFT pool and is infeasible on BASE: 13 of the 38 SOFT pools can never reach their floor.",
+  "objective": {
+    "shortage_weights": {
+      "basis": "SERVICE_WEIGHT"
+    },
+    "stage_2_lock_relative": 1e-07,
+    "tiebreak_weights": {
+      "terminal_surplus_per_unit": 1.0,
+      "per_activation": 1.0
+    }
+  },
+  "resilience": {
+    "enforce_safety_stock": [
+      "HARD",
+      "SOFT"
+    ],
+    "safety_stock_multiplier": 1.0,
+    "soft_safety_stock_from_period": "P04",
+    "soft_safety_stock_pools": [
+      "NODE-0036/MAT-0033"
+    ]
+  },
+  "exceptions": [],
+  "interpretations": {
+    "objective_order": "WEIGHTED_SHORTAGE; served + terminal closing value + ACTIVATION + HOLDING; terminal surplus + activations",
+    "lead_weeks": "ceil((contract_handling_days + base_transit_days) / 7)",
+    "fx_shipments": "dispatch period rate",
+    "fx_conversion_costs": "production period rate",
+    "fx_activation": "P01 rate",
+    "boundary_source_unit_value": "mean EUR price of the active boundary contracts selling the pool in that period",
+    "surge_premium_currency": "source: EUR; transformation: conversion_costs currency",
+    "approval_share_cap": "horizon: contract receipts <= share x all receipts into the buyer pool",
+    "safety_stock": "HARD always enforced; SOFT enforced only when the policy lists it, from soft_safety_stock_from_period, at soft_safety_stock_pools when given",
+    "setup_cost": "only when setup_required_flag is true",
+    "shortage_penalty": "reported only; never part of stage 2"
+  }
+}
