@@ -10,54 +10,30 @@ only, **planned** = later in the plan (week shown).
 
 ```mermaid
 flowchart TD
-    subgraph IMPORT["1 · Import (IMPORTER, CLI)"]
-        A[Supplied package<br/>25 CSV files] --> A1{File hashes match<br/>the manifest?}
-        A1 -- no --> AX[Package rejected<br/>nothing loaded]
-        A1 -- yes --> A2[Original files kept as source evidence<br/>records become version 1 of each master]
-    end
+    A["<b>1 · Import</b> the supplied package<br/>IMPORTER · CLI"] --> A1{file hashes match<br/>the manifest?}
+    A1 -- no --> AX[rejected<br/>nothing loaded]
+    A1 -- yes --> B["<b>2 · Edit</b> records in the draft<br/>DATA_EDITOR, or COMMERCIAL_DATA_OWNER for<br/>contracts, Incoterms, prices, duty, FX · app"]
+    B --> B1{allowed role? schema, references<br/>and dates valid? nobody<br/>changed it meanwhile?}
+    B1 -- no --> BX[refused with the reason<br/>nothing saved]
+    B1 -- yes --> C["<b>3 · Publish</b> the dataset, e.g. BASE@v2<br/>PUBLISHER · app"]
+    C --> C1{all 25 masters<br/>valid together?}
+    C1 -- no --> CX[nothing published<br/>fix the draft]
+    C1 -- yes --> S["<b>5 · Solve</b>: queue a run on the<br/>published dataset + a policy<br/>PLANNER · app"]
+    P["<b>4 · Policy</b> configuration, e.g. DEFAULT@v1<br/>POLICY_OWNER · CLI<br/>exceptions approved by a second person"] --> S
+    S --> S1[worker solves: shortage first,<br/>then value and cost, then tie-break]
+    S1 -- no feasible plan --> SI[INFEASIBLE<br/>with the solver's explanation]
+    S1 --> S2{independent validator<br/>agrees?}
+    S2 -- no --> SX[FAILED<br/>never shown as a valid plan]
+    S2 -- yes --> S3[SUCCEEDED<br/>CURRENT until its dataset<br/>or policy changes]
+    S3 --> D["<b>6 · Compare and decide</b><br/>stress scenario vs BASE, then the<br/>decision summary · weeks 5–6"]
+    D -. what-if: change the data .-> B
 
-    subgraph EDIT["2 · Edit the draft (DATA_EDITOR or COMMERCIAL_DATA_OWNER, app)"]
-        B[Create, revise, end-date<br/>or retire a record] --> B1{Allowed role?<br/>Schema, references and<br/>effective dates valid?<br/>Nobody changed it meanwhile?}
-        B1 -- no --> BX[Refused with the reason<br/>nothing saved]
-        B1 -- yes --> B2[New record version in the draft<br/>old version kept in history]
-        B2 --> B3[Review the change set<br/>against the last published version]
-    end
-
-    subgraph PUBLISH["3 · Publish (PUBLISHER, app)"]
-        C{Complete dataset valid?<br/>all 25 masters}
-        C -- no --> CX[Nothing published<br/>fix the draft]
-        C -- yes --> C1[Immutable version, e.g. BASE@v2<br/>with content hash]
-        C1 -. later .-> C2[Withdraw: no new solves<br/>existing results marked STALE]
-    end
-
-    subgraph POLICY["4 · Policy (POLICY_OWNER, CLI)"]
-        P[Policy configuration<br/>shortage weights, resilience lever] --> P1{Exceptions approved by an<br/>EXCEPTION_APPROVER who is<br/>not the author?}
-        P1 -- no --> PX[Policy refused]
-        P1 -- yes --> P2[Immutable policy version, e.g. DEFAULT@v1]
-    end
-
-    subgraph SOLVE["5 · Solve (PLANNER, app; background worker)"]
-        S[Choose published dataset<br/>+ policy version] --> S1[Run QUEUED]
-        S1 --> S2[Worker solves: shortage first,<br/>then value and cost, then tie-break]
-        S2 --> S3[Evidence files written]
-        S3 --> S4{Independent validator<br/>recomputes balances and values}
-        S4 -- fails --> SX[FAILED<br/>never shown as a valid plan]
-        S2 -- no feasible plan --> SI[INFEASIBLE<br/>with the solver's explanation]
-        S4 -- passes --> S5[SUCCEEDED<br/>CURRENT until its dataset or policy changes]
-    end
-
-    subgraph DECIDE["6 · Compare and decide"]
-        D1[Compare runs: stress scenario vs BASE,<br/>or policy vs policy<br/>CLI today, app in week 5]
-        D1 --> D2[Decision summary for the procurement manager<br/>planned, week 6]
-    end
-
-    A2 --> B
-    B3 --> C
-    C1 --> S
-    P2 --> S
-    S5 --> D1
-    D2 -. what-if: change the data .-> B
+    classDef refused stroke:#cf222e,stroke-width:2px,stroke-dasharray:4 3
+    class AX,BX,CX,SI,SX refused
 ```
+
+Dashed red boxes are refusals. Withdrawing a published version (PUBLISHER) stops new
+solves on it and marks results that used it STALE.
 
 ## Lifecycle of a solve run
 
