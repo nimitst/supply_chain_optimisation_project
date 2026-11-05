@@ -8,54 +8,43 @@ server (CAP-D-008). The browser is never trusted to enforce a rule.
 
 ```mermaid
 flowchart LR
-    U[Browser<br/>React app, TypeScript<br/>frontend/]
+    U[Browser<br/>React app]
+    PROXY["HTTPS proxy<br/>(planned, week 5)"]
     CLI[Command line<br/>import, policies, admin]
 
-    subgraph STACK["docker compose"]
-        PROXY["HTTPS proxy<br/>(planned, week 5)"]
-
-        subgraph WEB["web container: FastAPI"]
-            SPA[built React files<br/>served at /app/]
-            API[JSON API /api<br/>session, datasets, records,<br/>publish, policies, runs, graph<br/>capstone/app/api.py]
-            PAGES[server pages<br/>being replaced, week 7]
-            COMMON[shared queries and wording<br/>capstone/app/common.py]
-        end
-
-        subgraph SERVICES["service modules (shared code)"]
-            AUTH[authority, users<br/>roles, passwords]
-            DATA[masters, drafts, publish<br/>versioned records, change sets]
-            POL[policy<br/>policy configurations]
-            RUNS[jobs.runs<br/>queue, claim, finish]
-        end
-
-        subgraph WORKER["worker container"]
-            W[jobs.worker<br/>claims queued runs, heartbeat]
-            PIPE[pipeline]
-            MODEL[model<br/>Pyomo MILP + HiGHS]
-            EVID[evidence writer]
-            VAL[independent validator<br/>imports nothing from model]
-        end
-
-        DB[(PostgreSQL 18<br/>raw · master · governance · solve)]
-        ART[(artifacts volume<br/>per-run CSV and JSON evidence)]
+    subgraph WEB["web container: FastAPI"]
+        direction TB
+        SPA[React app files<br/>/app/]
+        API[JSON API<br/>/api]
+        PAGES[server pages<br/>until week 7]
     end
 
+    SVC[service modules<br/>records, drafts, publish,<br/>policies, authority, run queue<br/><b>every rule is enforced here</b>]
+
+    subgraph WORKER["worker container"]
+        direction TB
+        W[worker<br/>claims queued runs] --> MODEL[model<br/>Pyomo MILP + HiGHS]
+        MODEL --> VAL[independent validator<br/>imports nothing from the model]
+    end
+
+    DB[(PostgreSQL 18)]
+    ART[(run evidence files<br/>shared volume)]
+
     U --> PROXY
-    PROXY -- "page load" --> SPA
-    PROXY -- "fetch, JSON" --> API
-    PROXY -. "not yet moved" .-> PAGES
-    API --> COMMON
-    PAGES --> COMMON
-    COMMON --> AUTH & DATA & POL & RUNS
-    CLI --> AUTH & DATA & POL & RUNS
-    AUTH & DATA & POL & RUNS --> DB
-    W --> RUNS
-    W --> PIPE --> MODEL
-    PIPE --> EVID --> ART
-    PIPE --> VAL
+    PROXY -- page load --> SPA
+    PROXY -- JSON --> API
+    PROXY -.-> PAGES
+    API --> SVC
+    PAGES --> SVC
+    CLI --> SVC
+    SVC --> DB
+    W -- claim, heartbeat, finish --> SVC
     VAL --> ART
-    COMMON -. reads results .-> ART
+    API -. reads results .-> ART
 ```
+
+Everything inside `docker compose` except the browser and the command line: the web
+container, the worker container, PostgreSQL and the shared volume.
 
 ## How a screen works
 
