@@ -68,7 +68,7 @@ The interface moves in stages so the application works end to end every day:
 |---|---|---|
 | 1 | JSON API for every existing screen | week 4 (done) |
 | 2 | React app: sign-in, layout, supply graph | week 4 (done) |
-| 3 | Runs, comparisons | week 5 |
+| 3 | Runs, comparisons | week 5 (done) |
 | 4 | Datasets, record editor, draft and publish; decision summary | week 6 |
 | 5 | Server pages removed | week 7 |
 

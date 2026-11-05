@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, query } from '../api'
+import { RunTag } from '../components'
 import type { Approval, GraphResponse, Lane } from '../types'
 
 // Supply graph (CAP-F-011..F-013). The selection lives in the URL (?source=&q=&material=&run=),
@@ -54,7 +55,7 @@ export default function Graph() {
         {data.run && <li>line thickness = quantity shipped over the horizon; dotted = approved but not used by this plan</li>}
         {data.material && <li>only arcs approved for {data.material} are drawn strongly</li>}
       </ul>
-      {data.run && <p>Solved flows of <a href={`/runs/${encodeURIComponent(data.run.run_id)}`}>{data.run.run_id}</a>{' '}
+      {data.run && <p>Solved flows of <Link to={`/runs/${encodeURIComponent(data.run.run_id)}`}>{data.run.run_id}</Link>{' '}
         <RunTag label={data.run.label} /></p>}
       {data.changes.length > 0 && <p>{data.changes.length} field change{data.changes.length !== 1 && 's'} in this draft
         touch {data.changed.nodes.length} site{data.changed.nodes.length !== 1 && 's'}; see{' '}
@@ -308,11 +309,4 @@ function TraceList({ title, nodes, link, name, tiers, data }:
       )}
     </>
   )
-}
-
-function RunTag({ label }: { label: string }) {
-  const kind = label.startsWith('CURRENT') && !label.includes('NOT PROVEN') ? 'good'
-    : ['FAILED', 'INFEASIBLE', 'INTERRUPTED'].includes(label) ? 'bad'
-    : label.startsWith('STALE') || label.includes('NOT PROVEN') ? 'warn' : 'neutral'
-  return <span className={`tag ${kind}`}>{label}</span>
 }
