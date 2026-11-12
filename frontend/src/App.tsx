@@ -5,6 +5,8 @@ import Graph from './pages/Graph'
 import Runs from './pages/Runs'
 import RunDetail from './pages/RunDetail'
 import { Benchmark, Compare } from './pages/Compare'
+import { IncotermList, IncotermNew, IncotermPage } from './pages/Incoterms'
+import Decision from './pages/Decision'
 
 // Screens not moved to React yet are still the server pages; these links leave the app.
 const SERVER_PAGES = [
@@ -32,6 +34,8 @@ export default function App() {
               <NavLink to="/graph">Supply graph</NavLink>
               <NavLink to="/runs">Solve runs</NavLink>
               <NavLink to="/compare">Compare</NavLink>
+              <NavLink to="/decision">Decision summary</NavLink>
+              <NavLink to="/incoterms">Incoterms</NavLink>
               {SERVER_PAGES.map(([href, label]) => <a key={href} href={href}>{label}</a>)}
             </nav>
             <span className="who">
@@ -49,6 +53,10 @@ export default function App() {
           <Route path="/runs/:runId" element={<RunDetail />} />
           <Route path="/compare" element={<Compare />} />
           <Route path="/compare/benchmark" element={<Benchmark />} />
+          <Route path="/decision" element={<Decision />} />
+          <Route path="/incoterms" element={<IncotermList />} />
+          <Route path="/incoterms/new" element={<IncotermNew />} />
+          <Route path="/incoterms/:lineage/:code" element={<IncotermPage />} />
           <Route path="*" element={<Navigate to="/graph" replace />} />
         </Routes>
       </main>
