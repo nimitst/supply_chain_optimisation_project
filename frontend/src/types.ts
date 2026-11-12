@@ -13,6 +13,33 @@ export interface GraphNode {
   tier: string
   role: '' | 'focus' | 'up' | 'down' | 'dim'
   changed: boolean
+  detail: string
+}
+
+// One lane's facts in one planning week, after the dataset's disruption impacts.
+// `shipped` is what the shown run dispatched on it that week (null without a run).
+export interface LaneWeek {
+  period: string
+  capacity: number
+  transit_days: number
+  freight_per_unit: number
+  disrupted: boolean
+  shipped: number | null
+}
+
+export interface ArcLane {
+  lane_id: string
+  mode: string
+  expedited: boolean
+  distance_km: number
+  transit_days: number
+  weekly_capacity: number
+  freight_per_unit: number
+  fixed_shipment_cost: number
+  currency: string
+  reliability: number
+  disruptions: string[]
+  weeks: LaneWeek[]
 }
 
 export interface GraphArc {
@@ -24,6 +51,9 @@ export interface GraphArc {
   changed: boolean
   quantity: number | null
   materials: string[]
+  mid: [number, number]
+  lanes: ArcLane[]
+  disrupted: boolean
 }
 
 export interface Lane {
@@ -70,6 +100,8 @@ export interface GraphResponse {
     downstream: string[]
     box_w: number
     box_h: number
+    periods: { id: string; start: string }[]
+    period: string | null
   }
   source: string
   lineage: string
@@ -80,6 +112,7 @@ export interface GraphResponse {
   q: string
   found: { kind: 'node' | 'supplier' | 'material'; id: string } | null
   material: string
+  period: string
   facts: NodeFacts | null
   node_flows: { in: [string, number][]; out: [string, number][] } | null
   changes: { master_name: string; business_key: string; change_type: string; field_name: string;
@@ -146,6 +179,24 @@ export interface RunDetail {
   exceptions: { exceptions: { exception_id: string; master: string; business_key: string; field: string;
     original_value: string; effective_value: string; approved_by: string; reason: string;
     affected_quantity: number }[] } | null
+  solve: SolveStory | null
+}
+
+// How the solver reached the plan (run_metadata.json): three stages solved in order
+export interface SolveStory {
+  stages: { key: 'WEIGHTED_SHORTAGE' | 'REALISED_COST_PROXY' | 'SURPLUS_AND_ACTIVATION_TIEBREAK';
+            value: number | null; status?: string; seconds?: number }[]
+  stage_2_lock_relative: number | null
+  tiebreak_weights: { terminal_surplus_per_unit: number; per_activation: number } | null
+  iterations: number | null
+  selected_iteration: number | null
+  incumbent: number | null
+  bound: number | null
+  relative_gap: number | null
+  status: string | null
+  classification: string | null
+  solver: string
+  runtime_seconds: number | null
 }
 
 export interface RunCard {
@@ -175,7 +226,7 @@ export interface Comparison {
   base: RunCard
   comparison: RunCard
   metrics: MetricRow[]
-  lanes: { lane_id: string; mode: string; expedited: boolean; disrupted: boolean; base: number;
+  lanes: { lane_id: string; origin: string; destination: string; mode: string; expedited: boolean; disrupted: boolean; base: number;
            comparison: number; change: number }[]
   disruptions: Record<string, string | number | boolean | null>[]
   policy_changes: { setting: string; base: unknown; comparison: unknown }[]

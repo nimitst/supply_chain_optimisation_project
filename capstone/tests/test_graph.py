@@ -83,3 +83,48 @@ def test_draft_changes_map_to_sites_and_arcs(g):
     assert (lane["origin_node_id"], lane["destination_node_id"]) in arcs
     assert (a["seller_node_id"], a["buyer_node_id"]) in arcs
     assert {lane["origin_node_id"], a["buyer_node_id"]} <= nodes
+
+
+SCN_02 = REPO_ROOT / "data" / "datasets" / "SCN-02" / "data"
+
+
+def test_lane_label_says_where_it_goes(g):
+    lane = g.lanes["LANE-00007"]
+    label = g.lane_label("LANE-00007")
+    assert g.nodes[lane["origin_node_id"]]["node_name"] in label
+    assert g.nodes[lane["destination_node_id"]]["node_name"] in label
+    assert label.index(lane["origin_node_id"]) < label.index("→") < label.index(lane["destination_node_id"])
+
+
+def test_lane_weeks_apply_the_disruption_impacts():
+    class Scn:
+        def read(self, table):
+            return pd.read_csv(SCN_02 / f"{table}.csv")
+    scn = SupplyGraph(Scn())
+    hit = next(r for r in scn.impacts.rows if r["type"] == "LANE")
+    weeks = {w["period"]: w for w in scn.lane_weeks(hit["target"])}
+    assert len(weeks) == 12
+    assert all(weeks[t]["disrupted"] for t in hit["periods"])
+    assert not any(w["disrupted"] for t, w in weeks.items() if t not in hit["periods"])
+    assert scn.lane_impacts[hit["target"]]
+
+
+def test_base_lanes_are_never_disrupted(g):
+    assert not any(w["disrupted"] for lane in g.lanes for w in g.lane_weeks(lane))
+
+
+@pytest.mark.skipif(not (RUN / "solution" / "shipments.csv").exists(), reason="committed BASE run not present")
+def test_one_week_shows_only_what_is_dispatched_that_week(g):
+    shipped = pd.read_csv(RUN / "solution" / "shipments.csv")
+    shipped = shipped[shipped.quantity > 0]
+    week = shipped["dispatch_period_id"].iloc[0]
+    flows = g.flows(RUN, week)
+    assert sum(f["quantity"] for f in flows.values()) == pytest.approx(
+        shipped.loc[shipped.dispatch_period_id == week, "quantity"].sum())
+    # every week stays in the lane detail, so its weekly pattern can be shown
+    assert sum(q for f in flows.values() for lane in f["lanes"].values() for q in lane.values()) == pytest.approx(
+        shipped["quantity"].sum())
+    view = g.view(flows=flows, period=week)
+    assert view["period"] == week and len(view["periods"]) == 12
+    arc = next(a for a in view["arcs"] if a["quantity"])
+    assert sum(w["shipped"] for ln in arc["lanes"] for w in ln["weeks"] if w["period"] == week) == pytest.approx(arc["quantity"])
