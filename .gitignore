@@ -5,3 +5,6 @@ __pycache__/
 
 # solve-run output; runs already committed as evidence stay tracked
 capstone/artifacts/*
+
+# macOS Finder metadata
+.DS_Store

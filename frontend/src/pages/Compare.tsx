@@ -1,6 +1,6 @@
 import { Link, NavLink, useSearchParams } from 'react-router'
 import { query } from '../api'
-import { ErrorBanner, RunTag } from '../components'
+import { ErrorBanner, ExportTable, RunTag } from '../components'
 import { change, inUnit, money, when } from '../format'
 import { useApi } from '../hooks'
 import type { Benchmark as BenchmarkData, Comparison, MetricRow, Run, RunCard, RunsResponse } from '../types'
@@ -114,8 +114,9 @@ function RunCards({ base, comparison }: { base: RunCard; comparison: RunCard }) 
   )
 }
 
-function MetricTable({ rows, caption }: { rows: MetricRow[]; caption: string }) {
+function MetricTable({ rows, caption, filename }: { rows: MetricRow[]; caption: string; filename: string }) {
   return (
+    <ExportTable filename={filename}>
     <table>
       <caption className="note" style={{ textAlign: 'left' }}>{caption}</caption>
       <thead><tr><th scope="col">Metric</th><th scope="col" className="num">Base</th><th scope="col" className="num">Compared</th>
@@ -130,6 +131,7 @@ function MetricTable({ rows, caption }: { rows: MetricRow[]; caption: string }) 
         </tr>
       ))}</tbody>
     </table>
+    </ExportTable>
   )
 }
 
@@ -168,45 +170,54 @@ function ComparisonView({ c }: { c: Comparison }) {
       </ul>
 
       <h2>Service and objective</h2>
-      <MetricTable rows={HEADLINE.map((n) => by[n])} caption="Stage 1 protects service first; stage 2 is the total cost of serving." />
+      <MetricTable rows={HEADLINE.map((n) => by[n])} filename={`${c.comparison_id}_service`}
+                   caption="Stage 1 protects service first; stage 2 is the total cost of serving." />
 
       <h2>How the plan changed</h2>
-      <MetricTable rows={PLAN.map((n) => by[n])} caption="Quantities are over the 12-week horizon." />
+      <MetricTable rows={PLAN.map((n) => by[n])} filename={`${c.comparison_id}_plan`}
+                   caption="Quantities are over the 12-week horizon." />
 
       <h2>Cost components that moved</h2>
       {moved.length > 0
-        ? <MetricTable rows={moved} caption={`Largest change first; ${costs.length - moved.length} other components changed by less than 1 EUR. Each realised cost is counted once.`} />
+        ? <MetricTable rows={moved} filename={`${c.comparison_id}_costs`} caption={`Largest change first; ${costs.length - moved.length} other components changed by less than 1 EUR. Each realised cost is counted once.`} />
         : <p>No cost component changed by more than 1 EUR.</p>}
 
       <h2>Lanes with the largest flow change</h2>
+      <p className="note">Units shipped over the horizon on each lane, from one site to another.</p>
+      <ExportTable filename={`${c.comparison_id}_lanes`}>
       <table>
-        <thead><tr><th scope="col">Lane</th><th scope="col">Mode</th><th scope="col">Expedited</th>
+        <thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Mode</th><th scope="col">Expedited</th>
           <th scope="col">Disrupted</th><th scope="col" className="num">Base</th><th scope="col" className="num">Compared</th>
           <th scope="col" className="num">Change</th></tr></thead>
         <tbody>{c.lanes.map((l) => (
-          <tr key={l.lane_id}><td>{l.lane_id}</td><td>{l.mode}</td><td>{l.expedited ? 'yes' : ''}</td>
+          <tr key={l.lane_id}><td>{l.origin}</td><td>{l.destination} <span className="note">({l.lane_id})</span></td>
+            <td>{l.mode}</td><td>{l.expedited ? 'yes' : ''}</td>
             <td>{l.disrupted ? 'yes' : ''}</td><td className="num">{inUnit(l.base, 'units')}</td>
             <td className="num">{inUnit(l.comparison, 'units')}</td><td className="num">{change(l.change, 'units')}</td></tr>
         ))}</tbody>
       </table>
+      </ExportTable>
       <p><Link to={`/graph?run=${encodeURIComponent(c.comparison.run_id)}`}>Show the compared run's flows on the supply graph</Link></p>
 
       {c.kind === 'dataset' ? (
         <>
           <h2>What is different in the data</h2>
           {c.disruptions.length === 0 ? <p>No disruption impacts differ; the data change is in the master records.</p> : (
+            <ExportTable filename={`${c.comparison_id}_disruptions`}>
             <table>
-              <thead><tr><th scope="col">Target</th><th scope="col">Weeks</th><th scope="col">What happens</th></tr></thead>
+              <thead><tr><th scope="col">What is hit</th><th scope="col">Weeks</th><th scope="col">What happens</th></tr></thead>
               <tbody>{c.disruptions.map((d, i) => (
-                <tr key={i}><td>{String(d.target_entity_type)} {String(d.target_entity_id)} {d.target_material_id ? String(d.target_material_id) : ''}</td>
+                <tr key={i}><td>{String(d.target_label)} {d.target_material_id ? `(${String(d.target_material_id)})` : ''}</td>
                   <td>{String(d.start_period_id)}–{String(d.end_period_id)}</td><td>{String(d.notes)}</td></tr>
               ))}</tbody>
             </table>
+            </ExportTable>
           )}
         </>
       ) : (
         <>
           <h2>What is different in the policy</h2>
+          <ExportTable filename={`${c.comparison_id}_policy`}>
           <table>
             <thead><tr><th scope="col">Setting</th><th scope="col">Base</th><th scope="col">Compared</th></tr></thead>
             <tbody>{c.policy_changes.map((p) => (
@@ -214,6 +225,7 @@ function ComparisonView({ c }: { c: Comparison }) {
                 <td>{JSON.stringify(p.comparison)}</td></tr>
             ))}</tbody>
           </table>
+          </ExportTable>
         </>
       )}
     </>
@@ -273,6 +285,7 @@ function BenchmarkView({ b }: { b: BenchmarkData }) {
       {GRAINS.map(([grain, title]) => (
         <section key={grain} aria-labelledby={`g-${grain}`}>
           <h2 id={`g-${grain}`}>{title}</h2>
+          <ExportTable filename={`${b.run.run_id}_benchmark_${grain}`}>
           <table>
             <thead><tr><th scope="col">Metric</th><th scope="col" className="num">This run</th><th scope="col" className="num">Reference</th>
               <th scope="col" className="num">Difference</th><th scope="col">Rule</th></tr></thead>
@@ -286,10 +299,12 @@ function BenchmarkView({ b }: { b: BenchmarkData }) {
               </tr>
             ))}</tbody>
           </table>
+          </ExportTable>
         </section>
       ))}
 
       <h2>Validation</h2>
+      <ExportTable filename={`${b.run.run_id}_benchmark_validation`}>
       <table>
         <thead><tr><th scope="col">Check</th><th scope="col">This run</th><th scope="col">Reference</th></tr></thead>
         <tbody>
@@ -306,6 +321,7 @@ function BenchmarkView({ b }: { b: BenchmarkData }) {
           <tr><th scope="row">Method</th><td>{b.method.run}</td><td>{b.method.reference}</td></tr>
         </tbody>
       </table>
+      </ExportTable>
       <p className="note">Neither result claims global optimality or a unique allocation.</p>
     </>
   )

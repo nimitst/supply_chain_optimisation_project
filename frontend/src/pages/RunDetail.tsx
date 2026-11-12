@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router'
 import { api } from '../api'
-import { ErrorBanner, RunTag } from '../components'
+import { ErrorBanner, ExportTable, RunTag } from '../components'
 import { money, shortage, when } from '../format'
 import { useApi } from '../hooks'
-import { FINAL_STATES, type RunDetail as Detail } from '../types'
+import { FINAL_STATES, type RunDetail as Detail, type SolveStory } from '../types'
 
 // One run: its pinned inputs, outcome, metrics, exceptions, state history and evidence files.
 // Polls every 5 seconds until the run reaches a final state.
@@ -17,7 +17,7 @@ export default function RunDetail() {
   if (final && finishedRun !== runId) setFinishedRun(runId)
 
   if (!data) return error ? <ErrorBanner message={error} /> : <p className="loading">Loading {runId}…</p>
-  const { run, metrics, bench, exceptions, events, evidence } = data
+  const { run, metrics, bench, exceptions, events, evidence, solve } = data
   const validation = run.validation_pass ? 'passed' : run.validation_pass === false ? 'failed' : '—'
 
   return (
@@ -53,12 +53,16 @@ export default function RunDetail() {
           {bench && <> · <Link to={`/compare/benchmark?run=${encodeURIComponent(run.run_id)}`}>Compare with the
             published BASE benchmark</Link></>}
           {' · '}<Link to={`/graph?run=${encodeURIComponent(run.run_id)}`}>Show its flows on the supply graph</Link>
+          {' · '}<Link to={`/decision?run=${encodeURIComponent(run.run_id)}`}>Decision summary</Link>
         </p>
       )}
+
+      {solve && <HowSolved s={solve} />}
 
       {metrics && (
         <>
           <h2>Metrics</h2>
+          <ExportTable filename={`${run.run_id}_metrics`}>
           <table><tbody>
             <tr><th scope="row">Service rate</th><td>{(metrics.service_rate * 100).toFixed(2)}%</td></tr>
             <tr><th scope="row">Served / demand</th><td>{metrics.served_quantity.toFixed(1)} / {metrics.demand_quantity.toFixed(1)}</td></tr>
@@ -69,6 +73,7 @@ export default function RunDetail() {
               <tr key={k}><th scope="row">{k}</th><td>{v}</td></tr>
             ))}
           </tbody></table>
+          </ExportTable>
         </>
       )}
 
@@ -77,6 +82,7 @@ export default function RunDetail() {
       {exceptions && exceptions.exceptions.length > 0 && (
         <>
           <h2>Policy exceptions applied</h2>
+          <ExportTable filename={`${run.run_id}_exceptions`}>
           <table>
             <thead><tr><th scope="col">Exception</th><th scope="col">Rule</th><th scope="col">Original → effective</th>
               <th scope="col">Approved by</th><th scope="col">Reason</th><th scope="col" className="num">Quantity it enabled</th></tr></thead>
@@ -86,10 +92,12 @@ export default function RunDetail() {
                 <td className="num">{e.affected_quantity}</td></tr>
             ))}</tbody>
           </table>
+          </ExportTable>
         </>
       )}
 
       <h2>State history</h2>
+      <ExportTable filename={`${run.run_id}_state_history`}>
       <table>
         <thead><tr><th scope="col">When</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Message</th></tr></thead>
         <tbody>{events.map((e, i) => (
@@ -97,6 +105,7 @@ export default function RunDetail() {
             <td className="note">{e.message}</td></tr>
         ))}</tbody>
       </table>
+      </ExportTable>
 
       {evidence.length > 0 ? (
         <>
@@ -134,5 +143,97 @@ function CancelForm({ runId, onDone }: { runId: string; onDone: () => void }) {
       <button className="secondary" type="submit">Cancel run</button>
       <ErrorBanner message={error} />
     </form>
+  )
+}
+
+// Lead review: "explain the solver process better, what is a tie-break". The solver doesn't
+// trade service against cost with one weighted sum. It answers three questions in order, and
+// each answer is locked in before the next question is asked (a lexicographic objective).
+const STAGE_TEXT = {
+  WEIGHTED_SHORTAGE: {
+    title: 'Protect service',
+    question: 'How little demand can go unmet?',
+    how: 'Each unit short is weighted by its service priority, so a critical part counts more than a standard one. ' +
+      'The best answer is then locked: later stages may not serve less.',
+  },
+  REALISED_COST_PROXY: {
+    title: 'Lowest total cost',
+    question: 'Serving exactly that much, what is the cheapest plan?',
+    how: 'Cost here is served value + value left in stock at P12 + activation and holding costs: everything the plan ' +
+      'spends, each cost counted once. This cost is then locked too, with only a tiny allowance.',
+  },
+  SURPLUS_AND_ACTIVATION_TIEBREAK: {
+    title: 'Tie-break',
+    question: 'Among plans that are equally good on service and cost, which is the simplest?',
+    how: 'Many plans can reach the same shortage and (almost) the same cost: for example, ship 100 units in week 3 ' +
+      'or in week 4 at the same price. The tie-break picks one of them on purpose instead of leaving it to chance: ' +
+      'the plan with the fewest leftover units at the end of P12 and the fewest activations (contracts used, ' +
+      'shipments sent, production runs started). It can never make service or cost worse.',
+  },
+} as const
+
+const STATUS_TEXT: Record<string, string> = {
+  optimal: 'proven best',
+  feasible_time_limited: 'stopped at the time limit with a valid plan, not proven best',
+  skipped_kept_stage_2: 'found nothing better in time, so the stage-2 plan was kept',
+  infeasible: 'no plan meets the hard constraints',
+  solver_failed: 'the solver failed',
+}
+
+function stageValue(key: string, v: number | null) {
+  if (v === null) return '—'
+  if (key === 'WEIGHTED_SHORTAGE') return `${shortage(v)} weighted units short`
+  if (key === 'REALISED_COST_PROXY') return `${money(v)} EUR`
+  return `score ${v.toFixed(1)}`
+}
+
+function HowSolved({ s }: { s: SolveStory }) {
+  const lock = s.stage_2_lock_relative
+  const w = s.tiebreak_weights
+  return (
+    <section aria-labelledby="how-h">
+      <h2 id="how-h">How this plan was solved</h2>
+      <p>The solver ({s.solver}) answers three questions <strong>in order</strong>. Each answer is locked in before
+        the next question is asked, so a cheaper plan can never buy its saving with lost service, and the tie-break
+        can never cost service or money.</p>
+      <ol className="stages">
+        {s.stages.map((st, i) => {
+          const t = STAGE_TEXT[st.key]
+          return (
+            <li key={st.key}>
+              <h3>Stage {i + 1}: {t.title}</h3>
+              <p><strong>{t.question}</strong> {t.how}</p>
+              <p className="result">
+                Result: <strong>{stageValue(st.key, st.value)}</strong>
+                {st.status && <> · {STATUS_TEXT[st.status] ?? st.status}</>}
+                {st.seconds !== undefined && <> · {st.seconds === 0 && i === 0 && (s.iterations ?? 1) > 1
+                  ? 'reused from the first pass (service does not depend on cost estimates)'
+                  : `${st.seconds.toFixed(1)} s`}</>}
+              </p>
+              {st.key === 'REALISED_COST_PROXY' && lock !== null &&
+                <p className="note">Lock for stage 3: cost may rise by at most {(lock * 100).toPrecision(2)}% of this
+                  value. The figure shown is the exact cost from the value calculation, not the solver's estimate.</p>}
+              {st.key === 'SURPLUS_AND_ACTIVATION_TIEBREAK' && w &&
+                <p className="note">Score = {w.terminal_surplus_per_unit} × units left in stock at P12
+                  + {w.per_activation} × activations. The weights are in the policy configuration, so they can be
+                  changed without touching code or data (CAP-F-016).</p>}
+            </li>
+          )
+        })}
+      </ol>
+      <h3>Why the stages run more than once</h3>
+      <p>Insurance, duty and markup are charged on the value of the goods, and that value depends on the plan itself.
+        So the solver prices them with an estimate, solves, works out the exact values of the resulting plan, updates
+        the estimate and solves again: {s.iterations ?? '—'} passes. Every pass is scored on its exact cost, and the
+        cheapest is kept (here pass {s.selected_iteration ?? '—'}).</p>
+      {s.relative_gap !== null && s.bound !== null && s.incumbent !== null && (
+        <p>Last stage gap: the tie-break score found is {s.incumbent.toFixed(1)}; the solver proved no plan can score
+          below {s.bound.toFixed(1)}, a gap of {(s.relative_gap * 100).toFixed(1)}%. The gap applies to the
+          tie-break only. Service and cost are already locked.</p>
+      )}
+      <p className="note">Method: {s.classification === 'HEURISTIC'
+        ? 'a declared heuristic. Each stage is an exact MILP, but the value estimates make the whole a heuristic, so no global optimality is claimed.'
+        : s.classification}{s.runtime_seconds !== null && ` Total time ${Math.round(s.runtime_seconds)} s.`}</p>
+    </section>
   )
 }

@@ -21,7 +21,8 @@ from psycopg.types.range import Range
 from pydantic import BaseModel, Field
 
 from capstone.analysis import compare as cmp
-from capstone.app import common, graph
+from capstone.analysis import decision
+from capstone.app import common, graph, incoterms
 from capstone.app.common import ERRORS, GraphUnavailable, explain, get_conn
 from capstone.db import authority, drafts
 from capstone.db import masters as mr
@@ -219,6 +220,84 @@ def retire(lineage: str, master: str, key: str, body: Retire, conn=Depends(get_c
     return {"business_key": key, "retired": True}
 
 
+class Create(BaseModel):
+    content: dict
+    reason: str = Field(min_length=3)
+    effective_from: date | None = None
+
+
+@router.post("/datasets/{lineage}/masters/{master}/records", status_code=201, dependencies=writes)
+def create_record(lineage: str, master: str, body: Create, conn=Depends(get_conn), who=Depends(api_actor)):
+    """A new record in the draft, valid from `effective_from` (default: the horizon start).
+    Schema, reference, Incoterm and authority checks apply as for a revision."""
+    _master(master)
+    try:
+        content = mr.typed_row(master, {c: pb._cell(body.content.get(c)) for c in mr.row_schema(master)["properties"]})
+        start = (datetime.combine(body.effective_from, time.min, timezone.utc) if body.effective_from
+                 else mr.horizon(conn, lineage))
+        key = mr.business_key(master, content)
+        if any(r["business_key"] == key for r in mr.current(conn, lineage, master)):
+            raise mr.ValidationFailed([f"{master} {key} already exists; revise it instead"])
+        mr.create(conn, lineage, master, content, start, who, body.reason)
+    except ERRORS as e:
+        raise refuse(e)
+    return plain([r for r in mr.current(conn, lineage, master, start) if r["business_key"] == key][:1] or [None])[0]
+
+
+class EndDate(BaseModel):
+    expected_version_id: str
+    effective_to: date
+    reason: str = Field(min_length=3)
+
+
+@router.post("/datasets/{lineage}/masters/{master}/records/{key:path}/end-date", dependencies=writes)
+def end_date(lineage: str, master: str, key: str, body: EndDate, conn=Depends(get_conn), who=Depends(api_actor)):
+    """The record stops being valid on `effective_to` (exclusive); its history is kept."""
+    _master(master)
+    try:
+        mr.end_date(conn, body.expected_version_id, datetime.combine(body.effective_to, time.min, timezone.utc),
+                    who, body.reason)
+    except ERRORS as e:
+        raise refuse(e)
+    return {"business_key": key, "effective_to": body.effective_to.isoformat()}
+
+
+# =============================================================================
+# Incoterms (CAP-F-007..F-010, D-013)
+# =============================================================================
+@router.get("/datasets/{lineage}/incoterms")
+def incoterm_list(lineage: str, conn=Depends(get_conn), who=Depends(api_actor)):
+    """Every Incoterm of the lineage, current and historical, with the contracts using it."""
+    try:
+        return plain(incoterms.overview(conn, lineage))
+    except KeyError as e:
+        raise refuse(e)
+
+
+@router.get("/datasets/{lineage}/incoterms/{code}")
+def incoterm(lineage: str, code: str, conn=Depends(get_conn), who=Depends(api_actor)):
+    """One Incoterm: versions and the published versions holding them, contracts with the
+    responsibility costs the latest run carried, pending draft changes, and its effect after solving."""
+    try:
+        return plain(incoterms.detail(conn, lineage, code))
+    except KeyError as e:
+        raise refuse(e)
+
+
+class Proposed(BaseModel):
+    content: dict
+
+
+@router.post("/datasets/{lineage}/incoterms/{code}/impact", dependencies=writes)
+def incoterm_impact(lineage: str, code: str, body: Proposed, conn=Depends(get_conn), who=Depends(api_actor)):
+    """Preview a change before saving it: changed fields, cost responsibilities that move,
+    contracts affected and validation errors. Nothing is written."""
+    try:
+        return plain(incoterms.impact(conn, lineage, code, body.content))
+    except ERRORS as e:
+        raise refuse(e)
+
+
 # =============================================================================
 # Policies and solve runs (CAP-F-014, F-018, F-025, N-005)
 # =============================================================================
@@ -304,15 +383,32 @@ def run_benchmark(run_id: str, conn=Depends(get_conn), who=Depends(api_actor)):
 
 
 # =============================================================================
+# Decision summary (CAP-F-026)
+# =============================================================================
+@router.get("/runs/{run_id}/decision")
+def decision_summary(run_id: str, baseline: str | None = None, conn=Depends(get_conn), who=Depends(api_actor)):
+    """The decision summary of a succeeded run against a baseline run that differs in one
+    input (chosen automatically when omitted; 'none' for no baseline). `markdown` is the
+    same summary as a document."""
+    try:
+        s = decision.build(conn, run_id, "" if baseline == "none" else baseline)
+    except (*ERRORS, cmp.EvidenceMissing) as e:
+        raise refuse(e)
+    return JSONResponse(json.loads(json.dumps(plain({**s, "markdown": decision.markdown(s)}), default=str)))
+
+
+# =============================================================================
 # Supply graph (CAP-F-011..F-013)
 # =============================================================================
 @router.get("/graph")
-def supply_graph(source: str = "", q: str = "", material: str = "", run: str = "", conn=Depends(get_conn),
+def supply_graph(source: str = "", q: str = "", material: str = "", run: str = "", period: str = "",
+                 conn=Depends(get_conn),
                  who=Depends(api_actor)):
     """The network laid out in tier columns, with the trace of `q` (optionally following one
-    `material`), solved flows of `run`, and draft changes when `source` is 'draft:<lineage>'."""
+    `material`), solved flows of `run` (only those dispatched in `period`, when given), lane
+    facts per planning week, and draft changes when `source` is 'draft:<lineage>'."""
     try:
-        ctx = common.graph_context(conn, source, q, material, run)
+        ctx = common.graph_context(conn, source, q, material, run, period)
     except GraphUnavailable as e:
         raise HTTPException(404, str(e))
     g = ctx.pop("g")
