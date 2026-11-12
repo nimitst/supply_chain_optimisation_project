@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api'
-import { ErrorBanner, RunTag } from '../components'
+import { ErrorBanner, ExportTable, RunTag } from '../components'
 import { money, shortage, when } from '../format'
 import { useApi } from '../hooks'
 import { useSession } from '../session'
@@ -79,6 +79,7 @@ function Launch({ choices, onQueued }: { choices: RunsResponse['can_solve']; onQ
 
 function RunTable({ runs }: { runs: Run[] }) {
   return (
+    <ExportTable filename="solve_runs">
     <table>
       <caption className="note" style={{ textAlign: 'left' }}>
         Refreshes every 5 seconds. Labels say whether a result is current, stale, time-limited or heuristic.
@@ -107,5 +108,6 @@ function RunTable({ runs }: { runs: Run[] }) {
         ))}
       </tbody>
     </table>
+    </ExportTable>
   )
 }

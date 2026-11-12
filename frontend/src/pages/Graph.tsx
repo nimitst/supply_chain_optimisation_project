@@ -1,13 +1,19 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, query } from '../api'
-import { RunTag } from '../components'
-import type { Approval, GraphResponse, Lane } from '../types'
+import { ExportTable, RunTag } from '../components'
+import type { Approval, ArcLane, GraphArc, GraphResponse, Lane } from '../types'
 
-// Supply graph (CAP-F-011..F-013). The selection lives in the URL (?source=&q=&material=&run=),
-// so every view can be bookmarked, shared and reached with the browser's back button.
-const PARAMS = ['source', 'q', 'material', 'run'] as const
+// Supply graph (CAP-F-011..F-013). The selection lives in the URL (?source=&q=&material=&run=&period=),
+// so every view can be bookmarked, shared and reached with the browser's back button. The
+// selected arc (&arc=FROM>TO) is in the URL too, but choosing one doesn't reload the network.
+const PARAMS = ['source', 'q', 'material', 'run', 'period'] as const
 type Selection = Record<(typeof PARAMS)[number], string>
+const ZOOMS = [0.6, 0.8, 1, 1.25, 1.5, 2]
+
+// "4 Jan 2027" from "2027-01-04"
+const weekStart = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
 
 export default function Graph() {
   const [params, setParams] = useSearchParams()
@@ -17,6 +23,8 @@ export default function Graph() {
   const [loadError, setLoadError] = useState('')
   const [loadedKey, setLoadedKey] = useState<string | null>(null)
   const loading = loadedKey !== key        // the previous view stays on screen, dimmed, until the new one arrives
+  const [zoom, setZoom] = useState(1)
+  const arcKey = params.get('arc') ?? ''
 
   useEffect(() => {
     let current = true
@@ -27,9 +35,12 @@ export default function Graph() {
     return () => { current = false }
   }, [key])
 
-  // a link that selects `target`, keeping the dataset, material and run
+  // a link that selects `target`, keeping the dataset, material, run and week
   const link = (target: string, material = selection.material) =>
-    query({ source: data?.run ? '' : data?.source ?? selection.source, q: target, material, run: selection.run })
+    query({ source: data?.run ? '' : data?.source ?? selection.source, q: target, material, run: selection.run,
+            period: selection.period })
+  // a link that selects an arc (its lanes open in the panel below), keeping everything else
+  const arcLink = (a: GraphArc) => query({ ...selection, arc: `${a.from}>${a.to}` })
 
   if (!data) {
     return loadError ? <p className="banner error" role="alert">{loadError}</p> : <p className="loading">Loading the network…</p>
@@ -37,6 +48,9 @@ export default function Graph() {
 
   const { view, facts, found, tiers } = data
   const name = (n: string) => data.node_names[n] ?? n
+  const arc = view.arcs.find((a) => `${a.from}>${a.to}` === arcKey) ?? null
+  const week = view.periods.find((p) => p.id === data.period)
+  const labelled = data.run ? view.arcs.filter((a) => a.quantity) : []
 
   return (
     <>
@@ -52,7 +66,10 @@ export default function Graph() {
         <li><span className="key up" /> ↑ upstream: supplies it</li>
         <li><span className="key down" /> ↓ downstream: receives from it</li>
         {data.changed.nodes.length > 0 && <li><span className="key changed" /> ✎ changed in this draft</li>}
-        {data.run && <li>line thickness = quantity shipped over the horizon; dotted = approved but not used by this plan</li>}
+        {data.run && <li>line thickness and label = units shipped {week ? `in ${week.id} (week of ${weekStart(week.start)})` : 'over the 12 weeks'};
+          dotted = approved but not used</li>}
+        {view.arcs.some((a) => a.disrupted) && <li><span className="key disrupted" /> ⚠ lane disrupted{week ? ` in ${week.id}` : ''}</li>}
+        <li>select a line to see its lanes week by week</li>
         {data.material && <li>only arcs approved for {data.material} are drawn strongly</li>}
       </ul>
       {data.run && <p>Solved flows of <Link to={`/runs/${encodeURIComponent(data.run.run_id)}`}>{data.run.run_id}</Link>{' '}
@@ -61,16 +78,33 @@ export default function Graph() {
         touch {data.changed.nodes.length} site{data.changed.nodes.length !== 1 && 's'}; see{' '}
         <a href={`/datasets/${encodeURIComponent(data.lineage)}`}>the draft</a>.</p>}
 
+      <div className="zoom" role="group" aria-label="Zoom">
+        <button type="button" className="secondary small" onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])}
+                disabled={zoom === ZOOMS[0]} aria-label="Zoom out">−</button>
+        <span aria-live="polite">{Math.round(zoom * 100)}%</span>
+        <button type="button" className="secondary small" onClick={() => setZoom(ZOOMS[Math.min(ZOOMS.length - 1, ZOOMS.indexOf(zoom) + 1)])}
+                disabled={zoom === ZOOMS[ZOOMS.length - 1]} aria-label="Zoom in">+</button>
+        <button type="button" className="secondary small" onClick={() => setZoom(1)}>Reset</button>
+      </div>
       <div className="graph-wrap" aria-busy={loading}>
-        <svg className="graph" viewBox={`0 0 ${view.width} ${view.height}`} width={view.width} height={view.height}
+        <svg className="graph" viewBox={`0 0 ${view.width} ${view.height}`} width={view.width * zoom} height={view.height * zoom}
              role="group" aria-label={`Supply network of ${data.source}, tiers left to right. Each site is a link: select it to trace it.`}>
           {view.columns.map(([x, label]) => <text key={label} className="col" x={x} y={18}>{label}</text>)}
           <g className="arcs">
             {view.arcs.map((a) => (
-              <path key={`${a.from}-${a.to}`} d={a.d} strokeWidth={a.width}
-                    className={['arc', a.role, a.changed && 'changed', a.quantity === 0 && 'unused'].filter(Boolean).join(' ')}>
-                <title>{`${a.from} → ${a.to}: ${a.materials.join(', ')}${a.quantity !== null ? `; shipped ${a.quantity}` : ''}${a.changed ? '; changed in draft' : ''}`}</title>
-              </path>
+              <Link key={`${a.from}-${a.to}`} to={arcLink(a)} className="arc-link"
+                    aria-label={`Lanes from ${a.from} ${name(a.from)} to ${a.to} ${name(a.to)}${a.quantity ? `, ${a.quantity} units shipped` : ''}${a.disrupted ? ', disrupted' : ''}`}>
+                <title>{`${name(a.from)} → ${name(a.to)}: ${a.materials.join(', ')}${a.quantity !== null ? `; shipped ${a.quantity}` : ''}${a.disrupted ? '; disrupted' : ''}${a.changed ? '; changed in draft' : ''}`}</title>
+                <path d={a.d} className="hit" />
+                <path d={a.d} strokeWidth={a.width}
+                      className={['arc', a.role, a.changed && 'changed', a.disrupted && 'disrupted', a.quantity === 0 && 'unused',
+                        arc === a && 'selected'].filter(Boolean).join(' ')} />
+              </Link>
+            ))}
+          </g>
+          <g className="arc-labels" aria-hidden="true">
+            {labelled.map((a) => (
+              <text key={`${a.from}-${a.to}`} x={a.mid[0]} y={a.mid[1] - 3}>{a.disrupted ? '⚠ ' : ''}{Math.round(a.quantity!).toLocaleString('en-GB')}</text>
             ))}
           </g>
           {view.nodes.map((n) => {
@@ -81,13 +115,16 @@ export default function Graph() {
                     aria-label={`${n.id} ${n.name}, ${tiers[n.tier]}${roleText}${n.changed ? ', changed in draft' : ''}`}>
                 <title>{`${n.id} · ${n.name}`}</title>
                 <rect x={n.x} y={n.y} width={view.box_w} height={view.box_h} rx={5} />
-                <text x={n.x + 8} y={n.y + 14} className="id">{mark}{n.id}{n.changed && ' ✎'}</text>
-                <text x={n.x + 8} y={n.y + 27} className="name">{n.name.length > 27 ? `${n.name.slice(0, 26)}…` : n.name}</text>
+                <text x={n.x + 8} y={n.y + 15} className="id">{mark}{n.id}{n.changed && ' ✎'}</text>
+                <text x={n.x + 8} y={n.y + 31} className="name">{n.name.length > 33 ? `${n.name.slice(0, 32)}…` : n.name}</text>
+                <text x={n.x + 8} y={n.y + 45} className="detail">{n.detail}</text>
               </Link>
             )
           })}
         </svg>
       </div>
+
+      {arc && <ArcPanel arc={arc} data={data} link={link} name={name} close={query(selection)} />}
 
       <div className="graph-panels">
         <section aria-labelledby="facts-h">
@@ -177,6 +214,13 @@ function Controls({ data, selection, onShow }: { data: GraphResponse; selection:
         </select>
       </div>
       <div>
+        <label htmlFor="period">Planning week</label>
+        <select id="period" value={form.period} onChange={set('period')}>
+          <option value="">All 12 weeks</option>
+          {data.view.periods.map((p) => <option key={p.id} value={p.id}>{p.id} · week of {weekStart(p.start)}</option>)}
+        </select>
+      </div>
+      <div>
         <label htmlFor="run">Show solved flows of</label>
         <select id="run" value={form.run} onChange={set('run')}>
           <option value="">No run</option>
@@ -241,23 +285,28 @@ function NodePanel({ data, link, name }: { data: GraphResponse; link: LinkFn; na
 
       {lanes.length > 0 && <>
         <h3>Shipping lanes</h3>
+        <ExportTable filename={`${id}_lanes`}>
         <table>
-          <thead><tr><th scope="col">Lane</th><th scope="col">From → to</th><th scope="col">Mode</th>
+          <thead><tr><th scope="col">From</th><th scope="col">To</th><th scope="col">Mode</th>
             <th scope="col" className="num">Transit days</th><th scope="col" className="num">Weekly capacity</th>
             <th scope="col" className="num">Reliability</th></tr></thead>
           <tbody>{lanes.map((l) => (
             <tr key={l.lane_id}>
-              <td>{l.lane_id}{l.expedited_flag && <> <span className="tag warn">expedited</span></>}</td>
-              <td>{l.origin_node_id} → {l.destination_node_id}</td><td>{l.transport_mode}</td>
+              <td><Link to={link(l.origin_node_id)}>{name(l.origin_node_id)}</Link></td>
+              <td><Link to={link(l.destination_node_id)}>{name(l.destination_node_id)}</Link>{' '}
+                <span className="note">({l.lane_id})</span>
+                {l.expedited_flag && <> <span className="tag warn">expedited</span></>}</td>
+              <td>{l.transport_mode}</td>
               <td className="num">{l.base_transit_days}</td><td className="num">{l.weekly_capacity}</td>
               <td className="num">{l.reliability_score}</td>
             </tr>
           ))}</tbody>
         </table>
+        </ExportTable>
       </>}
 
       {data.node_flows && <>
-        <h3>Shipped in this plan</h3>
+        <h3>Shipped in this plan{data.period && `, dispatched in ${data.period}`}</h3>
         {data.node_flows.in.length + data.node_flows.out.length === 0 ? <p className="note">This plan ships nothing to or from this site.</p> : (
           <table>
             <thead><tr><th scope="col">Direction</th><th scope="col">Site</th><th scope="col" className="num">Quantity</th></tr></thead>
@@ -307,6 +356,59 @@ function TraceList({ title, nodes, link, name, tiers, data }:
           <li key={n}><Link to={link(n)}>{n}</Link> {name(n)} <span className="note">{tiers[tierOf(n)]}</span></li>
         ))}</ul>
       )}
+    </>
+  )
+}
+
+// The lanes behind one arc, week by week (lead review: more detail on lanes and per planning
+// week). Capacity, transit and freight are after the dataset's disruption impacts; "shipped" is
+// what the shown run dispatched in that week.
+function ArcPanel({ arc, data, link, name, close }:
+  { arc: GraphArc; data: GraphResponse; link: LinkFn; name: (n: string) => string; close: string }) {
+  const start = Object.fromEntries(data.view.periods.map((p) => [p.id, weekStart(p.start)]))
+  return (
+    <section className="arc-panel" aria-labelledby="arc-h">
+      <h2 id="arc-h">
+        <Link to={link(arc.from)}>{name(arc.from)}</Link> <span className="note">({arc.from})</span> →{' '}
+        <Link to={link(arc.to)}>{name(arc.to)}</Link> <span className="note">({arc.to})</span>
+      </h2>
+      <p>Approved materials: {arc.materials.join(', ')}.{' '}
+        {data.run && <>Shipped {data.period ? `in ${data.period}` : 'over the 12 weeks'}: <strong>{(arc.quantity ?? 0).toLocaleString('en-GB')}</strong> units. </>}
+        <Link to={close}>Close</Link></p>
+      {arc.lanes.length === 0 && <p className="note">No shipping lane is defined between these sites, so nothing can move on this approval.</p>}
+      {arc.lanes.map((l) => <LaneWeeks key={l.lane_id} lane={l} start={start} period={data.period} hasRun={!!data.run} />)}
+    </section>
+  )
+}
+
+function LaneWeeks({ lane: l, start, period, hasRun }:
+  { lane: ArcLane; start: Record<string, string>; period: string; hasRun: boolean }) {
+  return (
+    <>
+      <h3>{l.mode} lane <span className="note">({l.lane_id})</span>{l.expedited && <> <span className="tag warn">expedited</span></>}</h3>
+      <p className="note">{l.distance_km.toLocaleString('en-GB')} km · {l.transit_days} days in transit (normal) ·
+        {' '}{l.weekly_capacity.toLocaleString('en-GB')} units a week · freight {l.freight_per_unit} {l.currency} per unit
+        {' '}+ {l.fixed_shipment_cost.toLocaleString('en-GB')} {l.currency} per shipment · reliability {l.reliability}%</p>
+      {l.disruptions.length > 0 && <p className="banner warn">⚠ Disrupted in this dataset: {l.disruptions.join('; ')}</p>}
+      <ExportTable filename={`${l.lane_id}_weeks`}>
+        <table>
+          <thead><tr><th scope="col">Week</th><th scope="col">Starts</th><th scope="col" className="num">Capacity</th>
+            <th scope="col" className="num">Transit days</th><th scope="col" className="num">Freight per unit ({l.currency})</th>
+            {hasRun && <><th scope="col" className="num">Shipped</th><th scope="col" className="num">Capacity used</th></>}
+            <th scope="col">Status</th></tr></thead>
+          <tbody>{l.weeks.map((w) => (
+            <tr key={w.period} className={w.period === period ? 'current' : undefined}
+                aria-current={w.period === period ? 'true' : undefined}>
+              <th scope="row">{w.period}</th><td>{start[w.period]}</td>
+              <td className="num">{w.capacity.toLocaleString('en-GB')}</td>
+              <td className="num">{w.transit_days}</td><td className="num">{w.freight_per_unit}</td>
+              {hasRun && <><td className="num">{(w.shipped ?? 0).toLocaleString('en-GB')}</td>
+                <td className="num">{w.capacity > 0 ? `${(((w.shipped ?? 0) / w.capacity) * 100).toFixed(0)}%` : '—'}</td></>}
+              <td>{w.capacity === 0 ? 'closed' : w.disrupted ? '⚠ disrupted' : 'normal'}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </ExportTable>
     </>
   )
 }
