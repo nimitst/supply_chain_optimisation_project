@@ -191,3 +191,23 @@ def test_react_shortage_tolerance_matches_the_validator():
     from capstone.validation.validate_run import TOL
     source = (REPO_ROOT / "frontend" / "src" / "format.ts").read_text()
     assert float(re.search(r"QUANTITY_TOL = ([0-9.e-]+)", source).group(1)) == TOL["quantity"][0]
+
+
+@pytest.mark.skipif(not COMMITTED_RUN.exists(), reason="committed BASE@v1 run not present")
+def test_decision_summary_links_versions_tradeoff_authority_and_limits(client, conn):
+    sign_in(client)
+    version = client.post("/api/datasets/BASE/versions", json={"purpose": "decision test"}).json()["dataset_version_id"]
+    a = solved(conn, version, pol.create(conn, {**nm.default_policy(), "name": "DECA"}, "a", "test"))
+    b = solved(conn, version, pol.create(conn, {**nm.default_policy(), "name": "DECB"}, "a", "test"))
+    s = client.get(f"/api/runs/{b}/decision", params={"baseline": a}).json()
+    assert s["versions"]["dataset"]["dataset_version_id"] == version
+    assert s["comparison"]["kind"] == "configuration" and s["comparison"]["base"]["run_id"] == a
+    assert s["recommendation"]["verdict"] in ("ACT", "ACT WITH CAUTION", "DO NOT ACT")
+    assert {x["role"] for x in s["authority"]["needed"]} >= {"POLICY_OWNER", "PLANNER"}
+    assert s["limitations"] and s["validation"]["validation_pass"] is True
+    assert s["markdown"].startswith("# Decision summary") and "## Limitations" in s["markdown"]
+    assert a in [x["run_id"] for x in s["baselines"]]
+
+    alone = client.get(f"/api/runs/{b}/decision", params={"baseline": "none"}).json()
+    assert alone["comparison"] is None
+    assert client.get("/api/runs/RUN-NOPE/decision").status_code == 404

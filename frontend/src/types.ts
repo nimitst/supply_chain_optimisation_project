@@ -247,3 +247,127 @@ export interface Benchmark {
   method: { run: string | null; reference: string; global_optimality_claimed: boolean;
             reference_allocation_unique: boolean }
 }
+
+// ---- Incoterms (CAP-F-007..F-010) ----
+export interface IncotermContent {
+  incoterm_code: string
+  description: string
+  buyer_pays_origin_transport: boolean
+  buyer_pays_main_carriage: boolean
+  buyer_pays_insurance: boolean
+  buyer_pays_import_duty: boolean
+  risk_transfer_stage: string
+  active_flag: boolean
+  legal_disclaimer: string
+}
+
+export type IncotermState = 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'END-DATED' | 'NOT YET EFFECTIVE'
+
+export interface Responsibility { field: keyof IncotermContent; label: string; costs: string[]; note: string }
+
+export interface IncotermsResponse {
+  lineage_id: string
+  incoterms: { code: string; state: IncotermState; content: IncotermContent; versions: number;
+               active_contracts: number; inactive_contracts: number; draft_change: boolean }[]
+  responsibilities: Responsibility[]
+}
+
+export interface RecordVersion<T> {
+  record_version_id: string
+  content: T
+  effective: { lower: string | null; upper: string | null }
+  recorded_at: string
+  superseded_at: string | null
+  active_flag: boolean
+  actor_id: string
+  change_reason: string
+}
+
+export interface ContractRow {
+  contract_id: string
+  active: boolean
+  seller: string
+  seller_name: string
+  buyer: string
+  buyer_name: string
+  material: string
+  material_name: string
+  periods: string
+  costs: Record<string, number>
+}
+
+export interface ChangeRow {
+  master_name: string
+  business_key: string
+  change_type: string
+  field_name: string
+  old_value: string | null
+  new_value: string | null
+  change_reason: string
+}
+
+export interface IncotermEffect {
+  version: string
+  parent: string
+  changes: ChangeRow[]
+  comparison: { policy: string; base_run: string; comparison_run: string; service: [number, number];
+                stage_2: [number, number]; components: Record<string, [number, number]>;
+                active_contracts: [number, number] } | null
+}
+
+export interface IncotermDetail {
+  lineage_id: string
+  code: string
+  state: IncotermState
+  current: RecordVersion<IncotermContent> | null
+  history: (RecordVersion<IncotermContent> & { published_in: string[] })[]
+  draft_changes: ChangeRow[]
+  contracts: ContractRow[]
+  cost_run: string | null
+  responsibilities: Responsibility[]
+  effects: IncotermEffect[]
+}
+
+export interface IncotermImpact {
+  code: string
+  content: IncotermContent
+  fields: { field: string; old: unknown; new: unknown }[]
+  responsibility_moves: { field: string; label: string; now: string; after: string; components: string[];
+                          latest_run_eur: number | null; effect: string }[]
+  contracts: ContractRow[]
+  cost_run: string | null
+  errors: string[]
+  blocked: boolean
+}
+
+export interface Lineage { lineage_id: string; latest: string | null; published: number }
+
+// ---- Decision summary (CAP-F-026) ----
+export interface DecisionSummary {
+  run: { run_id: string; label: string; state: string; requested_by: string; finished_at: string; purpose: string;
+         dataset_version_id: string; policy_configuration_id: string }
+  versions: {
+    dataset: { dataset_version_id: string; lineage_id: string; parent_dataset_version_id: string | null;
+               source_package_id: string | null; published_by: string; published_at: string; purpose: string;
+               dataset_content_hash: string; withdrawn_at: string | null; withdrawal_reason: string | null }
+    policy: { policy_configuration_id: string; name: string; created_by: string; created_at: string; reason: string;
+              content_hash: string; withdrawn_at: string | null }
+  }
+  data_changes: { parent: string | null; rows: ChangeRow[]; records: number }
+  comparison: Comparison | null
+  baselines: { run_id: string; dataset_version_id: string; policy_configuration_id: string }[]
+  plan: { service_rate: number; demand_quantity: number; served_quantity: number; shortage_quantity: number;
+          weighted_shortage: number; terminal_served_value_eur: number; closing_inventory_quantity: number;
+          closing_inventory_value_eur: number; noncapitalised_cost_eur: number; stage_2_value_cost_eur: number;
+          active_contracts: number; critical_service_rate: number | null }
+  demand_at_risk: { plant: string; material: string; shortage: number; weeks: string }[]
+  validation: { validation_pass: boolean | null; benchmark_pass: boolean | null; failed_checks: number;
+                reconciliation_pass: boolean; hard_violations: number; max_quantity_residual: number;
+                max_value_residual_eur: number; solver_status: string; classification: string;
+                relative_gap: number | null; termination: string }
+  recommendation: { verdict: 'ACT' | 'ACT WITH CAUTION' | 'DO NOT ACT'; text: string; basis: string }
+  authority: { so_far: { step: string; by: string; role: string }[];
+               needed: { role: string; for: string; holders: string[] }[] }
+  limitations: string[]
+  markdown: string
+}

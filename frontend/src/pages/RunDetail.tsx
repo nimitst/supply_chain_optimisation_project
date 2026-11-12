@@ -53,6 +53,7 @@ export default function RunDetail() {
           {bench && <> · <Link to={`/compare/benchmark?run=${encodeURIComponent(run.run_id)}`}>Compare with the
             published BASE benchmark</Link></>}
           {' · '}<Link to={`/graph?run=${encodeURIComponent(run.run_id)}`}>Show its flows on the supply graph</Link>
+          {' · '}<Link to={`/decision?run=${encodeURIComponent(run.run_id)}`}>Decision summary</Link>
         </p>
       )}
 

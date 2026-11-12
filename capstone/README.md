@@ -198,8 +198,8 @@ separately instead, start the app with `CAP001_START_WORKER=0`.
 
 The interface is moving to a React app (`frontend/`) in stages. It talks to the JSON API
 under `/api` (documentation at http://127.0.0.1:8000/api/docs), which calls the same
-services as the server pages. Moved so far: sign-in, the supply graph, solve runs and
-comparisons. Datasets, records and policies are still the server pages.
+services as the server pages. Moved so far: sign-in, the supply graph, solve runs,
+comparisons, Incoterms and the decision summary. Datasets, records and policies are still the server pages.
 
 ```bash
 cd frontend && npm install          # once
@@ -251,6 +251,46 @@ created, revised, activated or deactivated, or retired since its latest publishe
 version. `... export BASE@v1 BASE@v2 out.csv` writes the schema-valid change set.
 CAP-F-010: an Incoterm used by active contracts can't be deactivated, and a contract
 can't move to an inactive Incoterm.
+
+### Incoterms (CAP-F-007..F-010, D-013)
+
+In the app: **Incoterms** (`/app/incoterms`). For a dataset lineage's draft:
+
+- **list**: every rule, retired ones included: code, description, who pays each leg, where
+  risk passes, state (ACTIVE, INACTIVE, END-DATED, RETIRED), contracts using it, versions,
+  and whether the draft holds an unpublished change
+- **rule page**: its facts, the contracts on it (seller → buyer, material, and the freight,
+  insurance and duty the latest run charged on them), every version with the published
+  versions that hold it, unpublished draft changes with a Publish button, and the **effect
+  after solving**: for each published version that changed the rule (or moved a contract onto
+  or off it), the latest runs of that version and its parent under the same policy, with
+  service, stage-2 cost, freight/insurance/duty and active contracts side by side
+- **create, revise, activate/deactivate, end-date, retire**: through the same versioned
+  records, authority (COMMERCIAL_DATA_OWNER) and validation as every master. While the form
+  is edited, an **impact preview** (`POST /api/datasets/{lineage}/incoterms/{code}/impact`,
+  nothing written) lists the fields that change, the cost responsibilities that move between
+  buyer and seller with what they cost on the affected contracts in the latest run, the
+  contracts affected, and any validation error, such as deactivating a rule active contracts
+  still use. A refused change can't be saved.
+
+How the model uses a rule: when the buyer pays main carriage, insurance or import duty, the
+plan carries that cost on the contract's shipments; when the seller pays, it is in the
+seller's price. Origin transport is recorded but not costed (the data has no origin-leg cost).
+
+### Decision summary (CAP-F-026)
+
+In the app: **Decision summary** (`/app/decision?run=<run>`), also linked from each run.
+For a succeeded run it shows the dataset, policy and run versions with authors and hashes,
+what changed (field changes against the parent version, disruptions, or policy settings), the
+plan, the trade-off against a baseline run that differs in exactly one input (chosen
+automatically, or picked), demand at risk, validation, who has decided so far and which roles
+must act, and the limitations. The recommendation (ACT / ACT WITH CAUTION / DO NOT ACT) is a
+fixed-rule reading of that evidence and is labelled as such. The planner adds their own
+recommendation, then downloads the summary as Markdown or prints it. From the command line:
+
+```bash
+python -m capstone.analysis.decision <run_id> [--baseline <run_id>]   # capstone/artifacts/decisions/<run_id>.md
+```
 
 ### Comparisons (CAP-F-020, F-024, F-029, F-031)
 
