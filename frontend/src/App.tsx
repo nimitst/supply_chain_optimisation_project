@@ -7,6 +7,7 @@ import RunDetail from './pages/RunDetail'
 import { Benchmark, Compare } from './pages/Compare'
 import { IncotermList, IncotermNew, IncotermPage } from './pages/Incoterms'
 import Decision from './pages/Decision'
+import Results from './pages/Results'
 
 // Screens not moved to React yet are still the server pages; these links leave the app.
 const SERVER_PAGES = [
@@ -51,6 +52,7 @@ export default function App() {
           <Route path="/graph" element={<Graph />} />
           <Route path="/runs" element={<Runs />} />
           <Route path="/runs/:runId" element={<RunDetail />} />
+          <Route path="/runs/:runId/results" element={<Results />} />
           <Route path="/compare" element={<Compare />} />
           <Route path="/compare/benchmark" element={<Benchmark />} />
           <Route path="/decision" element={<Decision />} />
