@@ -6,7 +6,10 @@ columns (Tier 4 -> Tier 3 -> Tier 2 -> Tier 1 -> Plant) joined by approved mater
                             trace follows recipes, so a plant's demand for a part leads back
                             through the components it is made from
   facts      node_facts()   the business facts held about a node
-  results    flows()        solved shipment quantities per arc, from a run's evidence files
+  results    flows()        solved shipment quantities per arc and lane, per dispatch week,
+                            from a run's evidence files
+  lanes      lane_weeks()   each lane's capacity, transit and freight per planning week,
+                            after the dataset's disruption impacts
   changes    affected()     nodes and arcs that a draft's change set touches
 
 Works on any data source with read(table) -> DataFrame: PublishedVersion, MasterLineage
@@ -19,11 +22,14 @@ from pathlib import Path
 
 import pandas as pd
 
+from capstone.model.impacts import ImpactError, Impacts
+
 TIERS = ["TIER_4", "TIER_3", "TIER_2", "TIER_1", "PLANT"]
 TIER_LABELS = {"TIER_4": "Tier 4", "TIER_3": "Tier 3", "TIER_2": "Tier 2", "TIER_1": "Tier 1", "PLANT": "Plants"}
 
-# SVG geometry
-BOX_W, BOX_H, COL_W, ROW_H, TOP, LEFT = 176, 34, 232, 44, 36, 8
+# SVG geometry: boxes hold three lines (ID, name, country and type); wide gaps between
+# columns leave room for the arcs and their labels
+BOX_W, BOX_H, COL_W, ROW_H, TOP, LEFT = 228, 52, 330, 66, 40, 10
 
 IDS = re.compile(r"\b(NODE|SUP|LANE|APR|CTR|RCP)-\d+\b")
 
@@ -54,6 +60,23 @@ class SupplyGraph:
             self.recipes[r["node_id"]].append({"recipe_id": r["recipe_id"], "output": r["output_material_id"],
                                                "inputs": inputs[r["recipe_id"]]})
             self.recipe_node[r["recipe_id"]] = r["node_id"]
+
+        # Planning weeks, and each lane's capacity, transit and freight per week after the
+        # disruption impacts (the same rules as the model, from capstone/model/impacts.py)
+        calendar = source.read("planning_calendar").sort_values("period_number")
+        self.periods = [{"id": r["period_id"], "start": str(r["week_start_date"])} for r in _records(calendar)]
+        period_ids = [p["id"] for p in self.periods]
+        try:
+            self.impacts = Impacts(source.read("disruption_impacts"), source.read("disruption_scenarios"),
+                                   source.read("network_nodes").set_index("node_id"),
+                                   source.read("supplier_organisations").set_index("supplier_id"), period_ids)
+        except (ImpactError, KeyError):
+            self.impacts = None
+        self.lane_impacts = defaultdict(list)     # lane -> notes of the impacts on it
+        for row in (self.impacts.rows if self.impacts else []):
+            if row["type"] == "LANE":
+                self.lane_impacts[row["target"]].append(
+                    f"{row['periods'][0]}–{row['periods'][-1]}: {row['notes']}" if row["periods"] else row["notes"])
 
         self.demand = defaultdict(float)           # (plant, material) -> quantity over the horizon
         for r in read("terminal_demand"):
@@ -177,21 +200,49 @@ class SupplyGraph:
             "demand": sorted(((m, name(m), round(q, 2)) for (p, m), q in self.demand.items() if p == node)),
         }
 
+    # ------------------------------------------------------------------- lanes
+    def lane_label(self, lane_id):
+        """'Shenzhen (NODE-0001) → Dortmund (NODE-0036), SEA': where a lane goes, in words."""
+        lane = self.lanes.get(lane_id)
+        if lane is None:
+            return lane_id
+        name = lambda n: self.nodes.get(n, {}).get("node_name", n)
+        o, d = lane["origin_node_id"], lane["destination_node_id"]
+        return f"{name(o)} ({o}) → {name(d)} ({d}), {lane['transport_mode']}"
+
+    def lane_weeks(self, lane_id):
+        """[{period, capacity, transit_days, freight_per_unit, disrupted}] for every planning week,
+        after the disruption impacts. Capacity 0 means the lane is closed that week."""
+        lane = self.lanes[lane_id]
+        out = []
+        for p in self.periods:
+            cap_f, transit_f, cost_f = self.impacts.lane(lane_id, p["id"]) if self.impacts else (1.0, 1.0, {"FREIGHT": 1.0})
+            out.append({"period": p["id"], "capacity": round(lane["weekly_capacity"] * cap_f, 2),
+                        "transit_days": round(lane["base_transit_days"] * transit_f, 2),
+                        "freight_per_unit": round(lane["variable_freight_cost_per_unit"] * cost_f["FREIGHT"], 4),
+                        "disrupted": (cap_f, transit_f, cost_f["FREIGHT"]) != (1.0, 1.0, 1.0)})
+        return out
+
     # ------------------------------------------------------------------ results
-    def flows(self, run_dir):
-        """{(seller, buyer): {"quantity": total, "materials": {material: quantity}}} from a run's
-        solution/shipments.csv, or None when the run has no shipments file."""
+    def flows(self, run_dir, period=None):
+        """{(seller, buyer): {"quantity", "materials": {material: qty}, "lanes": {lane: {period: qty}}}}
+        from a run's solution/shipments.csv, or None when the run has no shipments file.
+        With a period, "quantity" and "materials" count only what is dispatched that week;
+        "lanes" always holds every week, so a lane's weekly pattern can be shown."""
         path = Path(run_dir) / "solution" / "shipments.csv"
         if not path.exists():
             return None
-        out = defaultdict(lambda: {"quantity": 0.0, "materials": defaultdict(float)})
+        out = defaultdict(lambda: {"quantity": 0.0, "materials": defaultdict(float),
+                                   "lanes": defaultdict(lambda: defaultdict(float))})
         for s in pd.read_csv(path).itertuples():
             lane = self.lanes.get(s.lane_id)
             if lane is None or s.quantity <= 0:
                 continue
             arc = out[(lane["origin_node_id"], lane["destination_node_id"])]
-            arc["quantity"] += s.quantity
-            arc["materials"][s.material_id] += s.quantity
+            arc["lanes"][s.lane_id][s.dispatch_period_id] += s.quantity
+            if period is None or s.dispatch_period_id == period:
+                arc["quantity"] += s.quantity
+                arc["materials"][s.material_id] += s.quantity
         return dict(out)
 
     # ------------------------------------------------------------------ changes
@@ -251,9 +302,11 @@ class SupplyGraph:
                 out[n] = (LEFT + i * COL_W, TOP + offset + j * ROW_H)
         return out, tallest
 
-    def view(self, focus=None, material=None, flows=None, changed=(set(), set())):
+    def view(self, focus=None, material=None, flows=None, changed=(set(), set()), period=None):
         """Everything the template draws: nodes and arcs with their positions and classes,
-        the SVG size, and the upstream / downstream lists."""
+        the SVG size, and the upstream / downstream lists. Each arc carries its lanes with
+        their facts per planning week and, with a run, what was dispatched on them; with a
+        period, arc widths and quantities are that week's."""
         coords, tallest = self.layout()
         focus = focus or set()
         up_n, up_a, down_n, down_a = self.trace(focus, material) if focus else (set(), set(), set(), set())
@@ -266,7 +319,8 @@ class SupplyGraph:
             role = ("focus" if n in focus else "up" if n in up_n else "down" if n in down_n
                     else "dim" if focus else "")
             nodes.append({"id": n, "x": x, "y": y, "name": r["node_name"], "tier": r["node_tier"],
-                          "role": role, "changed": n in changed_nodes})
+                          "role": role, "changed": n in changed_nodes,
+                          "detail": f"{r['country_code']} · {str(r['node_type']).replace('_', ' ').lower()}"})
 
         arcs = []
         for (s, b), arc in sorted(self.arcs.items()):
@@ -281,12 +335,29 @@ class SupplyGraph:
             width = 1.5
             if flows is not None:
                 width = 1.5 + 7 * math.sqrt(flow["quantity"] / top_flow) if flow and top_flow else 1
+            lanes = []
+            for lane in sorted(arc["lanes"], key=lambda ln: ln["lane_id"]):
+                weeks = self.lane_weeks(lane["lane_id"])
+                shipped = (flow or {}).get("lanes", {}).get(lane["lane_id"], {})
+                for w in weeks:
+                    w["shipped"] = round(shipped.get(w["period"], 0.0), 2) if flows is not None else None
+                lanes.append({"lane_id": lane["lane_id"], "mode": lane["transport_mode"],
+                              "expedited": bool(lane["expedited_flag"]), "distance_km": lane["distance_km"],
+                              "transit_days": lane["base_transit_days"], "weekly_capacity": lane["weekly_capacity"],
+                              "freight_per_unit": lane["variable_freight_cost_per_unit"],
+                              "fixed_shipment_cost": lane["fixed_shipment_cost"], "currency": lane["freight_currency"],
+                              "reliability": lane["reliability_score"], "disruptions": self.lane_impacts.get(lane["lane_id"], []),
+                              "weeks": weeks})
             arcs.append({"from": s, "to": b, "d": f"M{x1:.0f},{y1:.0f} C{mid:.0f},{y1:.0f} {mid:.0f},{y2:.0f} {x2:.0f},{y2:.0f}",
+                         "mid": [round(mid), round((y1 + y2) / 2)],
                          "role": role, "width": round(width, 1), "changed": (s, b) in changed_arcs,
                          "quantity": round(flow["quantity"], 2) if flow else (0 if flows is not None else None),
-                         "materials": sorted(arc["materials"])})
+                         "materials": sorted(arc["materials"]), "lanes": lanes,
+                         "disrupted": any(w["disrupted"] for ln in lanes for w in ln["weeks"]
+                                          if period is None or w["period"] == period)})
 
         sort = lambda ns: sorted(ns, key=lambda n: (TIERS.index(self.nodes[n]["node_tier"]), n))
         return {"nodes": nodes, "arcs": arcs, "width": LEFT + (len(TIERS) - 1) * COL_W + BOX_W + LEFT,
                 "height": TOP + tallest * ROW_H, "columns": [(LEFT + i * COL_W, TIER_LABELS[t]) for i, t in enumerate(TIERS)],
-                "upstream": sort(up_n), "downstream": sort(down_n), "box_w": BOX_W, "box_h": BOX_H}
+                "upstream": sort(up_n), "downstream": sort(down_n), "box_w": BOX_W, "box_h": BOX_H,
+                "periods": self.periods, "period": period}

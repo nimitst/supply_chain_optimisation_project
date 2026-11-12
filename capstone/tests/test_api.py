@@ -148,6 +148,18 @@ def test_compare_two_policies_and_the_benchmark(client, conn):
     assert c["kind"] == "configuration" and c["effect"] == "policy effect"
     assert {m["metric_name"] for m in c["metrics"]} >= {"service_rate", "stage_2_value_cost_eur"}
     assert all(m["business_interpretation"].startswith("Unchanged") for m in c["metrics"])
+    # lanes say where they go, not just their ID (lead review)
+    assert all("→" not in lane["origin"] and "(NODE-" in lane["origin"] and "(NODE-" in lane["destination"]
+               for lane in c["lanes"])
+
+    # the run screen explains the three stages, from the run's own metadata
+    stages = client.get(f"/api/runs/{a}").json()["solve"]["stages"]
+    assert [st["key"] for st in stages] == ["WEIGHTED_SHORTAGE", "REALISED_COST_PROXY", "SURPLUS_AND_ACTIVATION_TIEBREAK"]
+
+    # one planning week of the run's flows, with every lane's weekly detail
+    g = client.get("/api/graph", params={"run": a, "period": "P02"}).json()
+    assert g["period"] == "P02" and len(g["view"]["periods"]) == 12
+    assert all(len(lane["weeks"]) == 12 for arc in g["view"]["arcs"] for lane in arc["lanes"])
 
     same = client.get("/api/comparisons", params={"base": a, "compare": a})
     assert same.status_code == 400 and "differ in the dataset or in the policy" in same.json()["detail"]

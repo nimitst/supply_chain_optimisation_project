@@ -79,3 +79,31 @@ ul.tiles li { border:1px solid var(--line); border-radius:6px; padding: 10px 14p
 ul.tiles strong { font-size: 20px; font-variant-numeric: tabular-nums; }
 .banner.warn { border-color: var(--warn); background:#fff8c5; }
 .graph-controls select.run-choice { min-width: 0; max-width: none; width: min(520px, 100%); }
+/* Table export */
+.export-table { position: relative; }
+.export-table > button.small { float: right; margin: 0 0 4px 8px; padding: 2px 10px; font-size: 13px; }
+.export-table > table { clear: both; }
+/* How this plan was solved */
+ol.stages { padding-left: 20px; }
+ol.stages li { margin-bottom: 12px; }
+ol.stages h3 { font-size: 15px; margin: 8px 0 2px; }
+ol.stages p { margin: 2px 0; }
+ol.stages p.result { background: var(--panel); padding: 4px 8px; border-radius: 4px; display: inline-block; }
+/* Supply graph: zoom, clickable arcs, flow labels, lane panel */
+.zoom { display:flex; gap: 6px; align-items:center; margin: 8px 0 0; font-size: 13px; }
+.zoom button.small, button.small { padding: 2px 10px; font-size: 13px; }
+.graph-wrap { max-height: 85vh; overflow: auto; }
+svg.graph .node text.detail { fill: var(--muted); font-size: 10.5px; }
+svg.graph .node text.name { font-size: 11.5px; }
+svg.graph a.arc-link { cursor: pointer; }
+svg.graph .hit { fill: none; stroke: transparent; stroke-width: 12; }
+svg.graph a.arc-link:hover .arc, svg.graph a.arc-link:focus-visible .arc { stroke: var(--accent); opacity: 1; }
+svg.graph a.arc-link:focus { outline: none; }
+svg.graph .arc.disrupted { stroke: var(--bad); opacity: .9; stroke-dasharray: 8 3; }
+svg.graph .arc.selected { stroke: var(--ink); opacity: 1; }
+svg.graph .arc-labels text { font-size: 11px; font-weight: 600; fill: var(--ink); text-anchor: middle;
+  paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; }
+.legend .key.disrupted { border-color: var(--bad); border-style: dashed; }
+.arc-panel { border: 1px solid var(--line); border-radius: 6px; padding: 4px 16px 8px; margin: 0 0 16px; }
+.arc-panel h3 { font-size: 15px; margin: 14px 0 2px; }
+tr.current td, tr.current th { background: #fff8c5; }

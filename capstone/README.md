@@ -265,8 +265,19 @@ one input:
 Runs that differ in both are refused, because a difference couldn't be put down to
 either. So are runs whose evidence files are missing. The screen shows the headline
 (service, shortage, stage 2), the plan changes, the cost components that moved, the lanes
-whose flow changed most, and what differs in the data (disruptions) or the policy
-(settings). **BASE vs published benchmark** (`/app/compare/benchmark`) sets an unedited
+whose flow changed most (named from site to site, not by lane ID), and what differs in the
+data (disruptions) or the policy (settings). Every results table has a **Download CSV**
+button that saves exactly what the table shows.
+
+The **run** screen explains how the plan was solved, from the run's `run_metadata.json`:
+the three stages in order (protect service, lowest total cost, tie-break), each one's result,
+solver status and time, the value-estimate passes, and the final gap. The tie-break picks,
+among plans equally good on service and cost, the one with the least stock left at P12 and
+the fewest activations, so the plan is chosen deliberately rather than by solver chance.
+
+The **supply graph** has a planning-week selector (all 12 weeks, or one dispatch week),
+zoom, and flow labels on the lines. Selecting a line opens its lanes week by week: capacity,
+transit days and freight after the disruption impacts, units shipped and capacity used. **BASE vs published benchmark** (`/app/compare/benchmark`) sets an unedited
 BASE run against the reference controls at the service, objective, aggregate-plan and
 validation grain. Plan differences are explained, not counted as failures.
 

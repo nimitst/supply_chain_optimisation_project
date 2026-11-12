@@ -108,11 +108,25 @@ class RunData:
         self.roll = pd.read_csv(d / "solution/inventory_cost_rollforward.csv")
         self.lanes = pd.read_csv(d / "inputs/data/shipping_lanes.csv").set_index("lane_id")
         self.impacts = pd.read_csv(d / "inputs/data/disruption_impacts.csv")
+        nodes_file = d / "inputs/data/network_nodes.csv"
+        self.node_names = (pd.read_csv(nodes_file).set_index("node_id")["node_name"].to_dict()
+                           if nodes_file.is_file() else {})
         periods = sorted(self.roll["period_id"].unique())
         self.ship["lead_weeks"] = [periods.index(a) - periods.index(t) for t, a in
                                    zip(self.ship["dispatch_period_id"], self.ship["arrival_period_id"])]
         self.ship["expedited"] = self.ship["lane_id"].map(self.lanes["expedited_flag"]).astype(bool)
         self.ship["mode"] = self.ship["lane_id"].map(self.lanes["transport_mode"])
+
+    def site(self, node):
+        name = self.node_names.get(node)
+        return f"{name} ({node})" if name else node
+
+    def lane_route(self, lane_id):
+        """(from, to) in words for a lane: ('Shenzhen Site 01 (NODE-0001)', 'Dortmund (NODE-0036)')."""
+        if lane_id not in self.lanes.index:
+            return lane_id, ""
+        lane = self.lanes.loc[lane_id]
+        return self.site(lane["origin_node_id"]), self.site(lane["destination_node_id"])
 
     def component(self, name):
         return float(self.ledger.loc[self.ledger["cost_component"] == name, "amount_eur"].sum())
@@ -223,6 +237,8 @@ def lane_changes(base, comp, top=8):
     df["mode"] = df.index.map(comp.lanes["transport_mode"])
     df["expedited"] = df.index.map(comp.lanes["expedited_flag"])
     df["disrupted"] = df.index.isin(comp.impacts.loc[comp.impacts["target_entity_type"] == "LANE", "target_entity_id"])
+    df["origin"] = [comp.lane_route(lane)[0] for lane in df.index]
+    df["destination"] = [comp.lane_route(lane)[1] for lane in df.index]
     return df.reindex(df["change"].abs().sort_values(ascending=False).index).head(top)
 
 
@@ -232,7 +248,12 @@ def disruptions(base, comp):
         return tuple(str(v) for k, v in r.items() if k not in ("impact_id", "scenario_id"))
     known = {key(r) for r in base.impacts.to_dict("records")}
     rows = comp.impacts.astype(object).where(comp.impacts.notna(), None)
-    return [r for r in rows.to_dict("records") if key(r) not in known]
+    out = [r for r in rows.to_dict("records") if key(r) not in known]
+    for r in out:      # what the target is, in words: a lane as from -> to, a node by name
+        kind, target = r["target_entity_type"], r["target_entity_id"]
+        r["target_label"] = (" → ".join(comp.lane_route(target)) if kind == "LANE"
+                             else comp.site(target) if kind == "NODE" else f"{kind} {target}")
+    return out
 
 
 def _flatten(d, prefix=""):
@@ -260,7 +281,8 @@ def _card(run):
 def explain_runs(conn, base_run_id, comp_run_id):
     """Everything the comparison screen shows for two run ids."""
     kind, cid, base, comp, rows = compare_runs(solved_run(conn, base_run_id), solved_run(conn, comp_run_id))
-    lanes = [{"lane_id": lane, "mode": r["mode"], "expedited": bool(r["expedited"]), "disrupted": bool(r["disrupted"]),
+    lanes = [{"lane_id": lane, "origin": r["origin"], "destination": r["destination"], "mode": r["mode"],
+              "expedited": bool(r["expedited"]), "disrupted": bool(r["disrupted"]),
               "base": float(r["base"]), "comparison": float(r["scenario"]), "change": float(r["change"])}
              for lane, r in lane_changes(base, comp).iterrows()]
     return {"kind": kind, "comparison_id": cid, "effect": EFFECT[kind],
@@ -324,13 +346,14 @@ def summary(kind, cid, base, comp, rows):
         r = m[name]
         lines.append(f"| {name} | {r['base_value']:,.4g} | {r['comparison_value']:,.4g} | {r['absolute_change']:+,.4g} |")
     lines += ["", "## Lanes with the largest flow change", "",
-              "| Lane | Mode | Expedited | Disrupted | Base | Comparison | Change |", "|---|---|---|---|---:|---:|---:|"]
+              "| From | To | Mode | Expedited | Disrupted | Base | Comparison | Change |",
+              "|---|---|---|---|---|---:|---:|---:|"]
     for lane, r in lane_changes(base, comp).iterrows():
-        lines.append(f"| {lane} | {r['mode']} | {'yes' if r['expedited'] else ''} | {'yes' if r['disrupted'] else ''} | "
+        lines.append(f"| {r['origin']} | {r['destination']} ({lane}) | {r['mode']} | {'yes' if r['expedited'] else ''} | {'yes' if r['disrupted'] else ''} | "
                      f"{r['base']:,.0f} | {r['scenario']:,.0f} | {r['change']:+,.0f} |")
     if kind == "dataset":
         lines += ["", "## Disruption applied", ""]
-        lines += [f"- {r['target_entity_type']} {r['target_entity_id']}"
+        lines += [f"- {r['target_label']}"
                   f"{' ' + r['target_material_id'] if r['target_material_id'] else ''} "
                   f"{r['start_period_id']}-{r['end_period_id']}: {r['notes']}" for r in disruptions(base, comp)]
     else:

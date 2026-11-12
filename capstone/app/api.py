@@ -307,12 +307,14 @@ def run_benchmark(run_id: str, conn=Depends(get_conn), who=Depends(api_actor)):
 # Supply graph (CAP-F-011..F-013)
 # =============================================================================
 @router.get("/graph")
-def supply_graph(source: str = "", q: str = "", material: str = "", run: str = "", conn=Depends(get_conn),
+def supply_graph(source: str = "", q: str = "", material: str = "", run: str = "", period: str = "",
+                 conn=Depends(get_conn),
                  who=Depends(api_actor)):
     """The network laid out in tier columns, with the trace of `q` (optionally following one
-    `material`), solved flows of `run`, and draft changes when `source` is 'draft:<lineage>'."""
+    `material`), solved flows of `run` (only those dispatched in `period`, when given), lane
+    facts per planning week, and draft changes when `source` is 'draft:<lineage>'."""
     try:
-        ctx = common.graph_context(conn, source, q, material, run)
+        ctx = common.graph_context(conn, source, q, material, run, period)
     except GraphUnavailable as e:
         raise HTTPException(404, str(e))
     g = ctx.pop("g")
