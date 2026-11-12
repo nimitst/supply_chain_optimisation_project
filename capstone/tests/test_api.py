@@ -13,10 +13,13 @@ from capstone.db import masters as mr  # noqa: E402
 from capstone.db import policy as pol  # noqa: E402
 from capstone.db import users  # noqa: E402
 from capstone.db.connection import connect  # noqa: E402
+from capstone.jobs import runs, worker  # noqa: E402
 from capstone.model import network_model as nm  # noqa: E402
+from capstone.paths import REPO_ROOT  # noqa: E402
 
 PASSWORD = "correct horse battery"
 CONTRACT = "/api/datasets/BASE/masters/supply_contracts/records/CTR-00016"
+COMMITTED_RUN = REPO_ROOT / "capstone" / "artifacts" / "RUN-BASE-v1-20261020T101404Z"
 
 
 @pytest.fixture()
@@ -123,6 +126,38 @@ def test_queue_and_cancel_a_solve(client, conn):
     assert client.get("/api/runs/RUN-NOPE").status_code == 404
 
 
+def solved(conn, version, policy):
+    """A SUCCEEDED run of version + policy whose evidence is the committed BASE run."""
+    run_id = runs.submit(conn, version, policy, "a", "comparison test")
+    worker.process(conn, runs.claim(conn, "w", run_id), heartbeat=False, runner=lambda job, log: {
+        "run_dir": COMMITTED_RUN, "status": "best_found", "method_classification": "HEURISTIC",
+        "stage_1_status": "optimal", "stage_1_shortage": 0.0, "stage_2_value_cost": 4416877.52,
+        "validation_pass": True, "benchmark_pass": True, "failures": [], "schema_errors": {}})
+    return run_id
+
+
+@pytest.mark.skipif(not COMMITTED_RUN.exists(), reason="committed BASE@v1 run not present")
+def test_compare_two_policies_and_the_benchmark(client, conn):
+    sign_in(client)
+    version = client.post("/api/datasets/BASE/versions", json={"purpose": "api test"}).json()["dataset_version_id"]
+    a = solved(conn, version, pol.create(conn, {**nm.default_policy(), "name": "CMPA"}, "a", "test"))
+    b = solved(conn, version, pol.create(conn, {**nm.default_policy(), "name": "CMPB"}, "a", "test"))
+    r = client.get("/api/comparisons", params={"base": a, "compare": b})
+    assert r.status_code == 200, r.text
+    c = r.json()
+    assert c["kind"] == "configuration" and c["effect"] == "policy effect"
+    assert {m["metric_name"] for m in c["metrics"]} >= {"service_rate", "stage_2_value_cost_eur"}
+    assert all(m["business_interpretation"].startswith("Unchanged") for m in c["metrics"])
+
+    same = client.get("/api/comparisons", params={"base": a, "compare": a})
+    assert same.status_code == 400 and "differ in the dataset or in the policy" in same.json()["detail"]
+    assert client.get("/api/comparisons", params={"base": a, "compare": "RUN-NOPE"}).status_code == 404
+
+    bench = client.get(f"/api/runs/{a}/benchmark").json()
+    assert bench["reproduction_pass"] and bench["benchmark_id"] == "CAP-001-BASE-REFERENCE-001"
+    assert {r["grain"] for r in bench["rows"]} == {"service", "objective", "plan", "cost"}
+
+
 def test_graph_trace(client):
     sign_in(client)
     g = client.get("/api/graph", params={"q": "Dortmund", "material": "MAT-0029"}).json()
@@ -135,3 +170,12 @@ def test_graph_trace(client):
 def test_docs_list_only_the_api(client):
     paths = client.get("/api/openapi.json").json()["paths"]
     assert paths and all(p.startswith("/api/") for p in paths)
+
+
+def test_react_shortage_tolerance_matches_the_validator():
+    """The React app shows a weighted shortage within the validator's quantity tolerance as 0,
+    like the server pages; the constant in format.ts must not drift from validate_run.TOL."""
+    import re
+    from capstone.validation.validate_run import TOL
+    source = (REPO_ROOT / "frontend" / "src" / "format.ts").read_text()
+    assert float(re.search(r"QUANTITY_TOL = ([0-9.e-]+)", source).group(1)) == TOL["quantity"][0]

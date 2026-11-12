@@ -10,7 +10,8 @@ capstone/
 ├── paths.py            where the supplied data lives (one place to change)
 ├── pipeline.py         one run end to end: model -> evidence files -> validator -> benchmark
 ├── config/
-│   └── policy_configuration.json  declared objective order, locks and data interpretations
+│   ├── policy_configuration.json  declared objective order, locks and data interpretations (DEFAULT)
+│   └── policy_resilient.json      RESILIENT: DEFAULT plus a SOFT buffer at the Dortmund plant (F-015, F-031)
 ├── model/              the optimisation model
 │   ├── network_model.py         general model for any complete dataset (BASE, SCN-xx, authored)
 │   ├── fixture_model.py         full fixture: quantities (layer 1) + values (layer 2)
@@ -137,7 +138,7 @@ immutable in `governance.policy_configuration`, and every field changes the mode
 | `objective.shortage_weights` | stage-1 weights: service weight, optionally x plant priority, per-class override |
 | `objective.stage_2_lock_relative` | stage-2 cost slack (0-5%) the stage-3 tie-break may spend |
 | `objective.tiebreak_weights` | within-stage-3 balance of terminal surplus against activations (F-016) |
-| `resilience.*` | enforce SOFT safety stock (x multiplier) from a chosen period (F-015) |
+| `resilience.*` | enforce SOFT safety stock (x multiplier) from a chosen period, at every SOFT pool or only the listed `soft_safety_stock_pools` (F-015) |
 | `exceptions[]` | approval/eligibility overrides with original value, effective value, reason, approver (F-017) |
 
 An exception is accepted only if its approver holds EXCEPTION_APPROVER and isn't the
@@ -197,7 +198,8 @@ separately instead, start the app with `CAP001_START_WORKER=0`.
 
 The interface is moving to a React app (`frontend/`) in stages. It talks to the JSON API
 under `/api` (documentation at http://127.0.0.1:8000/api/docs), which calls the same
-services as the server pages. Screens not moved yet are still the server pages.
+services as the server pages. Moved so far: sign-in, the supply graph, solve runs and
+comparisons. Datasets, records and policies are still the server pages.
 
 ```bash
 cd frontend && npm install          # once
@@ -250,19 +252,33 @@ version. `... export BASE@v1 BASE@v2 out.csv` writes the schema-valid change set
 CAP-F-010: an Incoterm used by active contracts can't be deactivated, and a contract
 can't move to an inactive Incoterm.
 
-### Dataset comparison (CAP-F-024, F-029)
+### Comparisons (CAP-F-020, F-024, F-029, F-031)
+
+In the app: **Compare** (`/app/compare`). Pick two succeeded runs that differ in exactly
+one input:
+
+- **dataset comparison**: same policy, different dataset version (a stress scenario or an
+  edited dataset against its parent). Every difference is a data effect.
+- **configuration comparison**: same dataset version, different policy. Every difference
+  is a policy effect.
+
+Runs that differ in both are refused, because a difference couldn't be put down to
+either. So are runs whose evidence files are missing. The screen shows the headline
+(service, shortage, stage 2), the plan changes, the cost components that moved, the lanes
+whose flow changed most, and what differs in the data (disruptions) or the policy
+(settings). **BASE vs published benchmark** (`/app/compare/benchmark`) sets an unedited
+BASE run against the reference controls at the service, objective, aggregate-plan and
+validation grain. Plan differences are explained, not counted as failures.
+
+The same comparisons from the command line, saved as evidence:
 
 ```bash
 python -m capstone.analysis.compare --base BASE@v1 --compare SCN-02@v1 SCN-05@v1 --policy DEFAULT@v1
+python -m capstone.analysis.compare --runs <base_run_id> <comparison_run_id>
 ```
 
-For each pair, this takes the latest successful run of both dataset versions under the
-same policy (so every difference is a data effect, never a policy effect). It refuses a
-run whose evidence files are missing, and writes
-`capstone/artifacts/comparisons/<id>/dataset_comparison.csv` (validated against its
-schema) plus `summary.md`. The summary covers the headline, the cost components that
-moved, the plan changes (expedited share, lead time, inventory, contracts) and the
-lanes whose flow changed most.
+Each writes `capstone/artifacts/comparisons/<id>/dataset_comparison.csv` or
+`configuration_comparison.csv` (validated against its schema), plus `summary.md`.
 
 Chosen stress examples: **SCN-05** (combined source, logistics and demand pressure;
 largest cost of protecting service, +1.8%) and **SCN-02** (Asia-Europe lane delay;

@@ -321,10 +321,18 @@ def load_data(source, policy=None):
     d["hard_safety"] = {k: r.safety_stock_quantity for k, r in pol.iterrows()
                         if r.safety_stock_treatment == "HARD" and r.safety_stock_quantity > 0}
     # Safety-stock floor per (node, material, period). HARD applies from P01 (it's in the
-    # data); SOFT only when the policy's resilience lever enforces it, from its start period.
+    # data); SOFT only when the policy's resilience lever enforces it, from its start period,
+    # and only at the pools it lists (all SOFT pools when it lists none).
     res = policy["resilience"]
+    soft_pools = {tuple(p.split("/")) for p in res.get("soft_safety_stock_pools", [])}
+    unknown = soft_pools - {(n, k) for (n, k), r in pol.iterrows() if r.safety_stock_treatment == "SOFT"}
+    if unknown:
+        raise PolicyError(f"soft_safety_stock_pools lists {', '.join('/'.join(p) for p in sorted(unknown))}, "
+                          "which has no SOFT safety stock in this dataset")
     d["safety_floor"] = {}
     for (n, k), r in pol.iterrows():
+        if r.safety_stock_treatment == "SOFT" and soft_pools and (n, k) not in soft_pools:
+            continue
         if r.safety_stock_treatment in res["enforce_safety_stock"] and r.safety_stock_quantity > 0:
             start = periods[0] if r.safety_stock_treatment == "HARD" else res["soft_safety_stock_from_period"]
             for t in periods:

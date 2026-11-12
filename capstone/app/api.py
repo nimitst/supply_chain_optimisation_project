@@ -20,6 +20,7 @@ from fastapi.responses import JSONResponse
 from psycopg.types.range import Range
 from pydantic import BaseModel, Field
 
+from capstone.analysis import compare as cmp
 from capstone.app import common, graph
 from capstone.app.common import ERRORS, GraphUnavailable, explain, get_conn
 from capstone.db import authority, drafts
@@ -277,6 +278,29 @@ def cancel(run_id: str, body: Cancel, conn=Depends(get_conn), who=Depends(api_ac
     except ERRORS as e:
         raise refuse(e)
     return plain(_run(runs.status(conn, run_id)))
+
+
+# =============================================================================
+# Comparisons (CAP-F-020, F-024, F-029, F-031)
+# =============================================================================
+@router.get("/comparisons")
+def comparison(base: str, compare: str, conn=Depends(get_conn), who=Depends(api_actor)):
+    """Two succeeded runs that differ in exactly one input: `kind` is 'dataset' (same policy,
+    a data effect) or 'configuration' (same dataset, a policy effect). Runs that differ in
+    both, or whose evidence files are missing, are refused with 400."""
+    try:
+        return plain(cmp.explain_runs(conn, base, compare))
+    except (*ERRORS, cmp.EvidenceMissing) as e:
+        raise refuse(e)
+
+
+@router.get("/runs/{run_id}/benchmark")
+def run_benchmark(run_id: str, conn=Depends(get_conn), who=Depends(api_actor)):
+    """An unedited BASE run against the published reference benchmark, grain by grain."""
+    try:
+        return plain(cmp.benchmark(conn, run_id))
+    except (*ERRORS, cmp.EvidenceMissing) as e:
+        raise refuse(e)
 
 
 # =============================================================================

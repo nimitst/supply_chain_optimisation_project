@@ -2,12 +2,14 @@ import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
 import { useSession } from './session'
 import Login from './pages/Login'
 import Graph from './pages/Graph'
+import Runs from './pages/Runs'
+import RunDetail from './pages/RunDetail'
+import { Benchmark, Compare } from './pages/Compare'
 
 // Screens not moved to React yet are still the server pages; these links leave the app.
 const SERVER_PAGES = [
   ['/datasets', 'Datasets'],
   ['/policies', 'Policies'],
-  ['/runs', 'Solve runs'],
 ]
 
 export default function App() {
@@ -28,6 +30,8 @@ export default function App() {
           <>
             <nav aria-label="Main">
               <NavLink to="/graph">Supply graph</NavLink>
+              <NavLink to="/runs">Solve runs</NavLink>
+              <NavLink to="/compare">Compare</NavLink>
               {SERVER_PAGES.map(([href, label]) => <a key={href} href={href}>{label}</a>)}
             </nav>
             <span className="who">
@@ -41,6 +45,10 @@ export default function App() {
         <Routes>
           <Route path="/login" element={<Login />} />
           <Route path="/graph" element={<Graph />} />
+          <Route path="/runs" element={<Runs />} />
+          <Route path="/runs/:runId" element={<RunDetail />} />
+          <Route path="/compare" element={<Compare />} />
+          <Route path="/compare/benchmark" element={<Benchmark />} />
           <Route path="*" element={<Navigate to="/graph" replace />} />
         </Routes>
       </main>
