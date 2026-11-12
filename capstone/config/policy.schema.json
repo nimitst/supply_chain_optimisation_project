@@ -56,7 +56,12 @@
           "contains": {"const": "HARD"}
         },
         "safety_stock_multiplier": {"type": "number", "minimum": 0, "maximum": 3},
-        "soft_safety_stock_from_period": {"type": "string", "pattern": "^P(0[1-9]|1[0-2])$"}
+        "soft_safety_stock_from_period": {"type": "string", "pattern": "^P(0[1-9]|1[0-2])$"},
+        "soft_safety_stock_pools": {
+          "description": "When SOFT is enforced: only these NODE-xxxx/MAT-xxxx pools. Omitted: every SOFT pool",
+          "type": "array", "uniqueItems": true, "minItems": 1,
+          "items": {"type": "string", "pattern": "^NODE-[0-9]{4}/MAT-[0-9]{4}$"}
+        }
       }
     },
     "exceptions": {
