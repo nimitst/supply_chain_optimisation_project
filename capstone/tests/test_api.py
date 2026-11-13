@@ -147,7 +147,7 @@ def test_compare_two_policies_and_the_benchmark(client, conn):
     c = r.json()
     assert c["kind"] == "configuration" and c["effect"] == "policy effect"
     assert {m["metric_name"] for m in c["metrics"]} >= {"service_rate", "stage_2_value_cost_eur"}
-    assert all(m["business_interpretation"].startswith("Unchanged") for m in c["metrics"])
+    assert all(m["business_interpretation"].startswith("No change") for m in c["metrics"])
     # lanes say where they go, not just their ID (lead review)
     assert all("→" not in lane["origin"] and "(NODE-" in lane["origin"] and "(NODE-" in lane["destination"]
                for lane in c["lanes"])

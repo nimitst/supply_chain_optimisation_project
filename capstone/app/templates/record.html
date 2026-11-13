@@ -2,7 +2,8 @@
 {% block content %}
 <p><a href="/datasets">Datasets</a> › <a href="/datasets/{{ lineage|q }}">{{ lineage }}</a> ›
    <a href="/datasets/{{ lineage|q }}/{{ master }}">{{ master }}</a> › {{ key }}</p>
-<h1>{{ master }} {{ key }}</h1>
+<h1>{{ master|human }}: {{ key }}</h1>
+{% if names.key(key) %}<p class="lead">{{ names.key(key) }}</p>{% endif %}
 
 {% if current %}
 <form method="post" action="/datasets/{{ lineage|q }}/{{ master }}/{{ key|q }}/edit">
@@ -10,7 +11,7 @@
     <input type="hidden" name="expected_version_id" value="{{ current.record_version_id }}">
     <div class="grid">
     {% for f in fields %}
-      <div><label for="f_{{ f.name }}">{{ f.name }}{% if f.key %} (business key, fixed){% endif %}</label>
+      <div><label for="f_{{ f.name }}">{{ f.name|human }}{% if f.key %} (part of the record's ID, fixed){% endif %}</label>
       {% if f.boolean %}
         <select id="f_{{ f.name }}" name="f_{{ f.name }}">
           <option value="true" {% if f.value == 'true' %}selected{% endif %}>true</option>
@@ -18,8 +19,10 @@
       {% elif f.enum %}
         <select id="f_{{ f.name }}" name="f_{{ f.name }}">{% for o in f.enum %}<option {% if f.value == o %}selected{% endif %}>{{ o }}</option>{% endfor %}</select>
       {% else %}
-        <input id="f_{{ f.name }}" name="f_{{ f.name }}" value="{{ f.value }}" {% if f.key %}readonly{% endif %}>
-      {% endif %}</div>
+        <input id="f_{{ f.name }}" name="f_{{ f.name }}" value="{{ f.value }}" {% if f.key %}readonly{% endif %}
+               {% if names.one(f.value) %}aria-describedby="n_{{ f.name }}"{% endif %}>
+      {% endif %}
+      {% if names.one(f.value) %}<p class="note" id="n_{{ f.name }}">{{ names.one(f.value) }}</p>{% endif %}</div>
     {% endfor %}
     </div>
     <label for="effective_from">Effective from (optional; blank = the whole current interval)</label>

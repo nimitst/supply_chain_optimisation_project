@@ -4,6 +4,7 @@ import { query } from '../api'
 import { ErrorBanner, ExportTable, RunTag } from '../components'
 import { change, inUnit, money, shortage, when } from '../format'
 import { useApi } from '../hooks'
+import { useGlossary } from '../glossary'
 import type { DecisionSummary, RunsResponse } from '../types'
 
 // Decision summary (CAP-F-026): the selected versions, what changed, the plan, its validation,
@@ -74,6 +75,7 @@ export default function Decision() {
 function Summary({ s, note, setNote, download }:
   { s: DecisionSummary; note: string; setNote: (v: string) => void; download: () => void }) {
   const { run, versions: v, plan: p, validation: val, recommendation: rec, comparison: c } = s
+  const { label, explain } = useGlossary()
   const kind = rec.verdict === 'ACT' ? 'ok' : rec.verdict === 'DO NOT ACT' ? 'error' : 'warn'
   const by = Object.fromEntries((c?.metrics ?? []).map((m) => [m.metric_name, m]))
   const costs = (c?.metrics ?? []).filter((m) => m.metric_name.startsWith('cost_') && Math.abs(m.absolute_change) > 1)
@@ -120,7 +122,8 @@ function Summary({ s, note, setNote, download }:
             <thead><tr><th scope="col">Change</th><th scope="col">Record</th><th scope="col">Field</th>
               <th scope="col">Was</th><th scope="col">Now</th><th scope="col">Reason</th></tr></thead>
             <tbody>{s.data_changes.rows.map((r, i) => (
-              <tr key={i}><td>{r.change_type}</td><td>{r.master_name} {r.business_key}</td><td>{r.field_name}</td>
+              <tr key={i}><td>{r.change_type}</td><td>{r.master_name.replace(/_/g, ' ')} {r.business_key}
+                {r.record_label && <><br /><span className="note">{r.record_label}</span></>}</td><td>{r.field_name}</td>
                 <td>{r.old_value ?? '—'}</td><td>{r.new_value ?? '—'}</td><td className="note">{r.change_reason}</td></tr>
             ))}</tbody>
           </table>
@@ -138,13 +141,13 @@ function Summary({ s, note, setNote, download }:
 
       <h2>The plan</h2>
       <ul className="tiles">
-        <li><span className="note">Service</span><strong>{(p.service_rate * 100).toFixed(2)}%</strong>
+        <li><span className="note">{label('service_rate')}</span><strong>{(p.service_rate * 100).toFixed(2)}%</strong>
           <span className="note">{p.served_quantity.toFixed(1)} of {p.demand_quantity.toFixed(1)} units</span></li>
-        <li><span className="note">Weighted shortage</span><strong>{shortage(p.weighted_shortage)}</strong>
+        <li><span className="note">{label('weighted_shortage')}</span><strong>{shortage(p.weighted_shortage)}</strong>
           <span className="note">critical parts served {p.critical_service_rate !== null ? `${(p.critical_service_rate * 100).toFixed(1)}%` : '—'}</span></li>
-        <li><span className="note">Stage 2 cost (EUR)</span><strong>{money(p.stage_2_value_cost_eur)}</strong>
-          <span className="note">served + closing value + non-capitalised</span></li>
-        <li><span className="note">Stock at P12</span><strong>{p.closing_inventory_quantity.toFixed(0)}</strong>
+        <li><span className="note">{label('stage_2_value_cost_eur')}</span><strong>{money(p.stage_2_value_cost_eur)}</strong>
+          <span className="note">{explain('stage_2_value_cost_eur')}</span></li>
+        <li><span className="note">Stock left after week 12 (P12)</span><strong>{p.closing_inventory_quantity.toFixed(0)}</strong>
           <span className="note">units, {money(p.closing_inventory_value_eur)} EUR</span></li>
       </ul>
 
@@ -152,12 +155,12 @@ function Summary({ s, note, setNote, download }:
         <h2>Trade-off against {c.base.dataset_version_id} · {c.base.policy_configuration_id} <span className="tag neutral">{c.effect}</span></h2>
         <ExportTable filename={`${run.run_id}_decision_tradeoff`}>
           <table>
-            <thead><tr><th scope="col">Metric</th><th scope="col" className="num">Baseline</th><th scope="col" className="num">This run</th>
-              <th scope="col" className="num">Change</th></tr></thead>
+            <thead><tr><th scope="col">Measure</th><th scope="col" className="num">Baseline</th><th scope="col" className="num">This run</th>
+              <th scope="col" className="num">Change</th><th scope="col">What it means</th></tr></thead>
             <tbody>{[...TRADE.map((n) => by[n]).filter(Boolean), ...costs].map((m) => (
-              <tr key={m.metric_name}><th scope="row">{m.metric_name.replace(/_/g, ' ')}</th>
+              <tr key={m.metric_name}><th scope="row">{m.label}</th>
                 <td className="num">{inUnit(m.base_value, m.unit)}</td><td className="num">{inUnit(m.comparison_value, m.unit)}</td>
-                <td className="num">{change(m.absolute_change, m.unit)}</td></tr>
+                <td className="num">{change(m.absolute_change, m.unit)}</td><td className="note">{m.business_interpretation}</td></tr>
             ))}</tbody>
           </table>
         </ExportTable>
@@ -170,7 +173,8 @@ function Summary({ s, note, setNote, download }:
           <table>
             <thead><tr><th scope="col">Plant</th><th scope="col">Material</th><th scope="col" className="num">Units short</th><th scope="col">Weeks</th></tr></thead>
             <tbody>{s.demand_at_risk.map((d) => (
-              <tr key={`${d.plant}-${d.material}`}><td>{d.plant}</td><td>{d.material}</td><td className="num">{d.shortage.toFixed(2)}</td><td>{d.weeks}</td></tr>
+              <tr key={`${d.plant}-${d.material}`}><td>{d.plant_name} <span className="note">({d.plant})</span></td>
+                <td>{d.material_name} <span className="note">({d.material})</span></td><td className="num">{d.shortage.toFixed(2)}</td><td>{d.weeks}</td></tr>
             ))}</tbody>
           </table>
         </ExportTable>

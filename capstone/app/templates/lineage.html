@@ -6,13 +6,14 @@
 <h2>Draft (changes since {{ draft.parent or 'nothing published yet' }})</h2>
 {% if draft.changes %}
 <table>
-  <thead><tr><th scope="col">Change</th><th scope="col">Master</th><th scope="col">Record</th><th scope="col">Field</th>
+  <thead><tr><th scope="col">Change</th><th scope="col">Table</th><th scope="col">Record</th><th scope="col">Field</th>
   <th scope="col">Old</th><th scope="col">New</th><th scope="col">Periods</th><th scope="col">Reason</th></tr></thead>
   <tbody>{% for c in draft.changes %}
-    <tr><td><span class="tag neutral">{{ c.change_type }}</span></td><td>{{ c.master_name }}</td>
-        <td><a href="/datasets/{{ lineage|q }}/{{ c.master_name }}/{{ c.business_key|q }}">{{ c.business_key }}</a></td>
-        <td>{{ c.field_name }}</td><td>{{ c.old_value if c.old_value is not none else '—' }}</td>
-        <td>{{ c.new_value if c.new_value is not none else '—' }}</td><td>{{ c.affected_periods }}</td><td>{{ c.change_reason }}</td></tr>
+    <tr><td><span class="tag neutral">{{ c.change_type }}</span></td><td>{{ c.master_name|human }}</td>
+        <td><a href="/datasets/{{ lineage|q }}/{{ c.master_name }}/{{ c.business_key|q }}">{{ c.business_key }}</a>
+          {% if names.key(c.business_key) %}<br><span class="note">{{ names.key(c.business_key) }}</span>{% endif %}</td>
+        <td>{{ c.field_name|human }}</td><td>{{ names.value(c.old_value) if c.old_value is not none else '—' }}</td>
+        <td>{{ names.value(c.new_value) if c.new_value is not none else '—' }}</td><td>{{ c.affected_periods }}</td><td>{{ c.change_reason }}</td></tr>
   {% endfor %}</tbody>
 </table>
 {% else %}<p>No unpublished changes.</p>{% endif %}
@@ -50,6 +51,6 @@
 <h2>Master records</h2>
 <table>
   <thead><tr><th scope="col">Master</th><th scope="col" class="num">Current records</th></tr></thead>
-  <tbody>{% for m in masters %}<tr><td><a href="/datasets/{{ lineage|q }}/{{ m }}">{{ m }}</a></td><td class="num">{{ counts.get(m, 0) }}</td></tr>{% endfor %}</tbody>
+  <tbody>{% for m in masters %}<tr><td><a href="/datasets/{{ lineage|q }}/{{ m }}">{{ m|human }}</a> <span class="note">{{ m }}</span></td><td class="num">{{ counts.get(m, 0) }}</td></tr>{% endfor %}</tbody>
 </table>
 {% endblock %}

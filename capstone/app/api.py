@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 
 from capstone.analysis import compare as cmp
 from capstone.analysis import decision, results
-from capstone.app import common, graph, incoterms
+from capstone.app import common, graph, incoterms, labels
 from capstone.app.common import ERRORS, GraphUnavailable, explain, get_conn
 from capstone.db import authority, drafts
 from capstone.db import masters as mr
@@ -75,6 +75,15 @@ def json_only(request: Request):
 
 router = APIRouter(prefix="/api")
 writes = [Depends(json_only)]
+
+
+# =============================================================================
+# Glossary (lead review: plain terms everywhere)
+# =============================================================================
+@router.get("/glossary")
+def glossary(who=Depends(api_actor)):
+    """Every metric's plain label and explanation, and the method's terms, for every screen."""
+    return {"metrics": labels.GLOSSARY, "terms": [{"term": t, "explain": e} for t, e in labels.TERMS]}
 
 
 # =============================================================================

@@ -23,7 +23,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from capstone.app import graph
 from capstone.app.common import ERRORS, GraphUnavailable, explain, get_conn
-from capstone.app import api, common
+from capstone.app import api, common, labels
 from capstone.db import authority, drafts
 from capstone.db import masters as mr
 from capstone.db import policy as pol
@@ -40,6 +40,11 @@ templates.env.filters["q"] = lambda s: quote(str(s), safe="")
 templates.env.filters["money"] = lambda v: "-" if v is None else f"{v:,.2f}"
 templates.env.filters["when"] = lambda t: t.strftime("%Y-%m-%d %H:%M:%S") if t else ""
 templates.env.globals["label"] = runs.label
+# Column and table names as words: "demand_quantity" -> "Demand quantity" (lead review: plain terms)
+templates.env.globals["metric_label"] = labels.label
+# One main menu for the server pages and the React screens (lead review: every tab on every page)
+templates.env.globals["nav"] = json.loads((HERE.parent.parent / "frontend" / "src" / "nav.json").read_text())["items"]
+templates.env.filters["human"] = lambda s: str(s).replace("_", " ").capitalize()
 
 
 def _shortage(v):
@@ -175,7 +180,7 @@ def lineage_page(request: Request, lineage: str, conn=Depends(get_conn), who=Dep
                             " WHERE lineage_id = %s ORDER BY version_number DESC", (lineage,)).fetchall()
     counts = dict(conn.execute("SELECT master_name, count(*) FROM master.record_version WHERE lineage_id = %s"
                                " AND superseded_at IS NULL AND active_flag GROUP BY 1", (lineage,)).fetchall())
-    return page(request, "lineage.html", conn, who, lineage=lineage, error=error,
+    return page(request, "lineage.html", conn, who, lineage=lineage, error=error, names=names_for(conn, lineage),
                 versions=[dict(zip(pb.VERSION_COLUMNS, v)) for v in versions],
                 draft=drafts.pending(conn, lineage), masters=sorted(raw_masters()), counts=counts)
 
@@ -199,15 +204,23 @@ def withdraw(request: Request, lineage: str, version_id: str = Form(...), reason
     return done(request, f"/datasets/{quote(lineage)}", f"Withdrew {version_id}. Runs that used it now show as stale.")
 
 
+def names_for(conn, lineage):
+    """Plain names for the IDs in this lineage's current records (sites, materials, contracts...)."""
+    return labels.Names(mr.MasterLineage(lineage, conn))
+
+
 @app.get("/datasets/{lineage}/{master}", response_class=HTMLResponse)
 def master_page(request: Request, lineage: str, master: str, q: str = "", conn=Depends(get_conn),
                 who=Depends(actor)):
     if master not in raw_masters():
         return page(request, "message.html", conn, who, status=404, error=f"No master called {master}.")
-    rows = [r for r in mr.current(conn, lineage, master) if q.lower() in r["business_key"].lower()]
+    names = names_for(conn, lineage)
+    needle = q.lower()       # search the key and its names: "Dortmund" finds NODE-0036 records
+    rows = [r for r in mr.current(conn, lineage, master)
+            if needle in r["business_key"].lower() or needle in names.key(r["business_key"]).lower()]
     columns = [c for c in mr.row_schema(master)["properties"] if c not in raw_masters()[master]["key"]][:6]
     return page(request, "master.html", conn, who, lineage=lineage, master=master, q=q, total=len(rows),
-                rows=rows[:200], columns=columns)
+                rows=rows[:200], columns=columns, names=names_for(conn, lineage))
 
 
 # =============================================================================
@@ -224,6 +237,7 @@ def _record_ctx(conn, lineage, master, key):
                        "key": name in raw_masters()[master]["key"], "enum": spec.get("enum"),
                        "value": pb._cell(value)})
     return {"lineage": lineage, "master": master, "key": key, "current": current[0] if current else None,
+            "names": names_for(conn, lineage),
             "history": mr.history(conn, lineage, master, key), "fields": fields}
 
 

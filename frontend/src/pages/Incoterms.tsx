@@ -241,7 +241,7 @@ function Effects({ data }: { data: IncotermDetail }) {
                   <tr><th scope="row">Service</th><td className="num">{(e.comparison.service[0] * 100).toFixed(2)}%</td>
                     <td className="num">{(e.comparison.service[1] * 100).toFixed(2)}%</td>
                     <td className="num">{((e.comparison.service[1] - e.comparison.service[0]) * 100).toFixed(2)} pts</td></tr>
-                  <tr><th scope="row">Stage 2 cost (EUR)</th><td className="num">{money(e.comparison.stage_2[0])}</td>
+                  <tr><th scope="row">Total plan cost (EUR)</th><td className="num">{money(e.comparison.stage_2[0])}</td>
                     <td className="num">{money(e.comparison.stage_2[1])}</td>
                     <td className="num">{money(e.comparison.stage_2[1] - e.comparison.stage_2[0])}</td></tr>
                   {Object.entries(e.comparison.components).map(([k, [b, c]]) => (
@@ -466,13 +466,19 @@ function ImpactPreview({ impact }: { impact: IncotermImpact | null }) {
       {impact.responsibility_moves?.length > 0 && (
         <table>
           <thead><tr><th scope="col">Cost responsibility</th><th scope="col">Now</th><th scope="col">After</th>
-            <th scope="col" className="num">On these contracts in the latest run (EUR)</th><th scope="col">What happens</th></tr></thead>
+            <th scope="col" className="num">Cost on these contracts (EUR)</th><th scope="col">What happens</th></tr></thead>
           <tbody>{impact.responsibility_moves.map((m) => (
             <tr key={m.field}><th scope="row">{m.label}</th><td>{m.now}</td><td>{m.after}</td>
-              <td className="num">{m.latest_run_eur === null ? '—' : money(m.latest_run_eur)}</td><td className="note">{m.effect}</td></tr>
+              <td className="num">{m.latest_run_eur === null ? '—' : <>{m.basis === 'estimate' && '≈ '}{money(m.latest_run_eur)}
+                <span className="note"> ({m.basis})</span></>}</td>
+              <td className="note">{m.effect}</td></tr>
           ))}</tbody>
         </table>
       )}
+      {impact.responsibility_moves?.some((m) => m.basis) && impact.cost_run &&
+        <p className="note">Priced on the shipments of {impact.cost_run}. “Actual” is what that run charged; “estimate” is what the
+          buyer would pay on the same shipments, worked out the way the model charges it (the run holds nothing for a leg the
+          seller paid).</p>}
       {impact.contracts && (impact.contracts.length > 0
         ? <p>{impact.contracts.length} active contract{impact.contracts.length !== 1 && 's'} use this rule:{' '}
             {impact.contracts.map((c) => `${c.contract_id} (${c.seller_name} → ${c.buyer_name}, ${c.material})`).join('; ')}.</p>
