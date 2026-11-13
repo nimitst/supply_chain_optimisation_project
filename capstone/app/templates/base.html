@@ -10,15 +10,15 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header>
-  <strong>CAP-001 Supply planning</strong>
+  <a class="brand" href="/" {% if request.url.path == '/' %}aria-current="page"{% endif %}><strong>CAP-001 Supply planning</strong></a>
   {% if actor %}
   <nav aria-label="Main">
     {% set here = request.url.path %}
-    <a href="/" {% if here == '/' %}aria-current="page"{% endif %}>Home</a>
-    <a href="/datasets" {% if here.startswith('/datasets') %}aria-current="page"{% endif %}>Datasets</a>
-    <a href="/graph" {% if here.startswith('/graph') %}aria-current="page"{% endif %}>Supply graph</a>
-    <a href="/policies" {% if here.startswith('/policies') %}aria-current="page"{% endif %}>Policies</a>
-    <a href="/runs" {% if here.startswith('/runs') %}aria-current="page"{% endif %}>Solve runs</a>
+    {# the same menu as the React screens: frontend/src/nav.json #}
+    {% for item in nav %}
+    {% set href = item.href if item.server else '/app' ~ item.href %}
+    <a href="{{ href }}" {% if here.startswith(href) %}aria-current="page"{% endif %}>{{ item.label }}</a>
+    {% endfor %}
   </nav>
   <span class="who">Signed in as <strong>{{ actor }}</strong> · roles: {{ roles|join(', ') or 'none' }}</span>
   <form class="inline" method="post" action="/logout"><button class="secondary" type="submit">Sign out</button></form>

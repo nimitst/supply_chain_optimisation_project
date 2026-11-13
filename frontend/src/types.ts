@@ -212,6 +212,8 @@ export interface RunCard {
 
 export interface MetricRow {
   metric_name: string
+  label: string
+  explain: string
   base_value: number
   comparison_value: number
   absolute_change: number
@@ -240,7 +242,7 @@ export interface Benchmark {
   reference_eur: number
   explanation: string
   aggregate_rule: string
-  rows: { grain: 'service' | 'objective' | 'plan' | 'cost'; metric: string; unit: string; run_value: number;
+  rows: { grain: 'service' | 'objective' | 'plan' | 'cost'; metric: string; label: string; explain: string; unit: string; run_value: number;
           reference_value: number | null; difference: number | null; rule: string | null }[]
   validation: Record<'run' | 'reference', { physical_pass: boolean; recursive_pass: boolean; checks: number;
     failed_checks?: number; max_quantity_residual: number; max_value_residual_eur: number }>
@@ -333,7 +335,7 @@ export interface IncotermImpact {
   content: IncotermContent
   fields: { field: string; old: unknown; new: unknown }[]
   responsibility_moves: { field: string; label: string; now: string; after: string; components: string[];
-                          latest_run_eur: number | null; effect: string }[]
+                          latest_run_eur: number | null; basis: 'actual' | 'estimate' | 'not shipped' | null; effect: string }[]
   contracts: ContractRow[]
   cost_run: string | null
   errors: string[]
@@ -353,14 +355,14 @@ export interface DecisionSummary {
     policy: { policy_configuration_id: string; name: string; created_by: string; created_at: string; reason: string;
               content_hash: string; withdrawn_at: string | null }
   }
-  data_changes: { parent: string | null; rows: ChangeRow[]; records: number }
+  data_changes: { parent: string | null; rows: (ChangeRow & { record_label: string })[]; records: number }
   comparison: Comparison | null
   baselines: { run_id: string; dataset_version_id: string; policy_configuration_id: string }[]
   plan: { service_rate: number; demand_quantity: number; served_quantity: number; shortage_quantity: number;
           weighted_shortage: number; terminal_served_value_eur: number; closing_inventory_quantity: number;
           closing_inventory_value_eur: number; noncapitalised_cost_eur: number; stage_2_value_cost_eur: number;
           active_contracts: number; critical_service_rate: number | null }
-  demand_at_risk: { plant: string; material: string; shortage: number; weeks: string }[]
+  demand_at_risk: { plant: string; material: string; plant_name: string; material_name: string; shortage: number; weeks: string }[]
   validation: { validation_pass: boolean | null; benchmark_pass: boolean | null; failed_checks: number;
                 reconciliation_pass: boolean; hard_violations: number; max_quantity_residual: number;
                 max_value_residual_eur: number; solver_status: string; classification: string;
