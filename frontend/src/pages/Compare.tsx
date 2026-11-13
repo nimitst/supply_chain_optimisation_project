@@ -123,7 +123,7 @@ function MetricTable({ rows, caption, filename }: { rows: MetricRow[]; caption: 
         <th scope="col" className="num">Change</th><th scope="col">What it means</th></tr></thead>
       <tbody>{rows.map((r) => (
         <tr key={r.metric_name}>
-          <th scope="row">{r.metric_name.replace(/_/g, ' ')}</th>
+          <th scope="row">{r.label}</th>
           <td className="num">{inUnit(r.base_value, r.unit)}</td>
           <td className="num">{inUnit(r.comparison_value, r.unit)}</td>
           <td className="num">{change(r.absolute_change, r.unit)}</td>
@@ -160,18 +160,18 @@ function ComparisonView({ c }: { c: Comparison }) {
       <RunCards base={c.base} comparison={c.comparison} />
 
       <ul className="tiles" aria-label="Headline">
-        <li><span className="note">Service rate</span><strong>{inUnit(service.comparison_value, service.unit)}</strong>
+        <li><span className="note">{service.label}</span><strong>{inUnit(service.comparison_value, service.unit)}</strong>
           <span className="note">was {inUnit(service.base_value, service.unit)}</span></li>
-        <li><span className="note">Weighted shortage</span><strong>{inUnit(by.weighted_shortage.comparison_value, 'weighted units')}</strong>
+        <li><span className="note">{by.weighted_shortage.label}</span><strong>{inUnit(by.weighted_shortage.comparison_value, 'weighted units')}</strong>
           <span className="note">was {inUnit(by.weighted_shortage.base_value, 'weighted units')}</span></li>
-        <li><span className="note">Stage 2 value + cost (EUR)</span><strong>{money(stage2.comparison_value)}</strong>
-          <span className="note">{change(stage2.absolute_change, 'EUR')}
+        <li><span className="note">{stage2.label}</span><strong>{money(stage2.comparison_value)}</strong>
+          <span className="note" title={stage2.explain}>{change(stage2.absolute_change, 'EUR')}
             {stage2.base_value ? ` (${((stage2.absolute_change / stage2.base_value) * 100).toFixed(2)}%)` : ''}</span></li>
       </ul>
 
       <h2>Service and objective</h2>
       <MetricTable rows={HEADLINE.map((n) => by[n])} filename={`${c.comparison_id}_service`}
-                   caption="Stage 1 protects service first; stage 2 is the total cost of serving." />
+                   caption="The planner protects demand first, then makes the total plan cost as low as possible. Each line says what the measure means." />
 
       <h2>How the plan changed</h2>
       <MetricTable rows={PLAN.map((n) => by[n])} filename={`${c.comparison_id}_plan`}
@@ -273,7 +273,7 @@ function BenchmarkView({ b }: { b: BenchmarkData }) {
   return (
     <>
       <p className={`banner ${b.reproduction_pass ? 'ok' : 'error'}`} role={b.reproduction_pass ? undefined : 'alert'}>
-        {b.reproduction_pass ? 'Reproduces' : 'Does not reproduce'} {b.benchmark_id}: stage 2{' '}
+        {b.reproduction_pass ? 'Reproduces' : 'Does not reproduce'} {b.benchmark_id}: total plan cost{' '}
         {money(b.rows.find((r) => r.metric === 'stage_2_value_cost_eur')?.run_value)} EUR against a ceiling of{' '}
         {money(b.ceiling_eur)} EUR (reference {money(b.reference_eur)} EUR), with physical and recursive validation{' '}
         {v.run.physical_pass && v.run.recursive_pass ? 'passed' : 'not passed'}.
@@ -291,7 +291,7 @@ function BenchmarkView({ b }: { b: BenchmarkData }) {
               <th scope="col" className="num">Difference</th><th scope="col">Rule</th></tr></thead>
             <tbody>{b.rows.filter((r) => r.grain === grain).map((r) => (
               <tr key={r.metric}>
-                <th scope="row">{r.metric.replace(/_/g, ' ')}</th>
+                <th scope="row">{r.label}<br /><span className="note">{r.explain}</span></th>
                 <td className="num">{inUnit(r.run_value, r.unit)}</td>
                 <td className="num">{inUnit(r.reference_value, r.unit)}</td>
                 <td className="num">{change(r.difference, r.unit)}</td>

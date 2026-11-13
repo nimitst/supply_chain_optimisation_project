@@ -87,8 +87,8 @@ function RunTable({ runs }: { runs: Run[] }) {
       <thead>
         <tr>
           <th scope="col">Run</th><th scope="col">Status</th><th scope="col">Dataset version</th>
-          <th scope="col">Policy</th><th scope="col" className="num">Weighted shortage</th>
-          <th scope="col" className="num">Stage 2 (EUR)</th><th scope="col">Progress / outcome</th>
+          <th scope="col">Policy</th><th scope="col" className="num">Unmet demand (priority-weighted)</th>
+          <th scope="col" className="num">Total plan cost (EUR)</th><th scope="col">Progress / outcome</th>
         </tr>
       </thead>
       <tbody>

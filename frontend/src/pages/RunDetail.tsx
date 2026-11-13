@@ -4,6 +4,7 @@ import { api } from '../api'
 import { ErrorBanner, ExportTable, RunTag } from '../components'
 import { money, shortage, when } from '../format'
 import { useApi } from '../hooks'
+import { useGlossary } from '../glossary'
 import { FINAL_STATES, type RunDetail as Detail, type SolveStory } from '../types'
 
 // One run: its pinned inputs, outcome, metrics, exceptions, state history and evidence files.
@@ -13,6 +14,7 @@ export default function RunDetail() {
   const path = `/runs/${encodeURIComponent(runId)}`
   const [finishedRun, setFinishedRun] = useState('')        // polling stops once this run is final
   const { data, error, reload } = useApi<Detail>(path, finishedRun === runId ? 0 : 5000)
+  const { label, explain } = useGlossary()
   const final = data?.run.run_id === runId && FINAL_STATES.includes(data.run.state)
   if (final && finishedRun !== runId) setFinishedRun(runId)
 
@@ -37,8 +39,8 @@ export default function RunDetail() {
           <tr><th scope="row">Method</th><td><code>{JSON.stringify(run.method)}</code> · {run.method_classification ?? ''}</td></tr>
           <tr><th scope="row">Requested</th><td>{when(run.requested_at)} by {run.requested_by} — {run.purpose}</td></tr>
           <tr><th scope="row">Solver status</th><td>{run.solver_status ?? '—'}; stage 1: {run.stage_1_status ?? 'not recorded'}</td></tr>
-          <tr><th scope="row">Weighted shortage</th><td>{shortage(run.stage_1_shortage)}</td></tr>
-          <tr><th scope="row">Stage 2 (EUR)</th><td>{money(run.stage_2_value_cost)}</td></tr>
+          <tr><th scope="row">{label('weighted_shortage')}</th><td>{shortage(run.stage_1_shortage)}</td></tr>
+          <tr><th scope="row">{label('stage_2_value_cost_eur')}</th><td>{money(run.stage_2_value_cost)}</td></tr>
           <tr><th scope="row">Independent validation</th><td>{validation}</td></tr>
           {run.benchmark_pass !== null && <tr><th scope="row">BASE benchmark</th>
             <td>{run.benchmark_pass ? 'passed' : 'failed'}</td></tr>}
@@ -62,16 +64,22 @@ export default function RunDetail() {
 
       {metrics && (
         <>
-          <h2>Metrics</h2>
+          <h2>Key measures</h2>
           <ExportTable filename={`${run.run_id}_metrics`}>
-          <table><tbody>
-            <tr><th scope="row">Service rate</th><td>{(metrics.service_rate * 100).toFixed(2)}%</td></tr>
-            <tr><th scope="row">Served / demand</th><td>{metrics.served_quantity.toFixed(1)} / {metrics.demand_quantity.toFixed(1)}</td></tr>
-            <tr><th scope="row">Served value (EUR)</th><td>{money(metrics.terminal_served_value_eur)}</td></tr>
-            <tr><th scope="row">Closing inventory value (EUR)</th><td>{money(metrics.closing_inventory_value_eur)}</td></tr>
-            <tr><th scope="row">Non-capitalised cost (EUR)</th><td>{money(metrics.noncapitalised_cost_eur)}</td></tr>
-            {Object.entries(metrics.resilience_metrics).map(([k, v]) => (
-              <tr key={k}><th scope="row">{k}</th><td>{v}</td></tr>
+          <table>
+            <thead><tr><th scope="col">Measure</th><th scope="col" className="num">Value</th><th scope="col">What it means</th></tr></thead>
+            <tbody>
+            {([
+              ['service_rate', `${(metrics.service_rate * 100).toFixed(2)}%`],
+              ['served_quantity', `${metrics.served_quantity.toFixed(1)} of ${metrics.demand_quantity.toFixed(1)}`],
+              ['stage_2_value_cost_eur', money(metrics.resilience_metrics.stage_2_value_cost_eur)],
+              ['terminal_served_value_eur', money(metrics.terminal_served_value_eur)],
+              ['closing_inventory_value_eur', money(metrics.closing_inventory_value_eur)],
+              ['noncapitalised_cost_eur', money(metrics.noncapitalised_cost_eur)],
+              ...Object.entries(metrics.resilience_metrics).filter(([k]) => k !== 'stage_2_value_cost_eur')
+                .map(([k, v]) => [k, k.endsWith('_rate') ? `${(v * 100).toFixed(1)}%` : v.toLocaleString('en-GB', { maximumFractionDigits: 2 })]),
+            ] as [string, string][]).map(([k, v]) => (
+              <tr key={k}><th scope="row">{label(k)}</th><td className="num">{v}</td><td className="note">{explain(k)}</td></tr>
             ))}
           </tbody></table>
           </ExportTable>
@@ -158,10 +166,11 @@ const STAGE_TEXT = {
       'The best answer is then locked: later stages may not serve less.',
   },
   REALISED_COST_PROXY: {
-    title: 'Lowest total cost',
+    title: 'Lowest total plan cost',
     question: 'Serving exactly that much, what is the cheapest plan?',
-    how: 'Cost here is served value + value left in stock at P12 + activation and holding costs: everything the plan ' +
-      'spends, each cost counted once. This cost is then locked too, with only a tiny allowance.',
+    how: 'The total plan cost is the value of the stock the plan starts with plus everything it spends over the 12 ' +
+      'weeks: purchases, freight, duty, insurance, production, markup, contract set-up and storage, each counted once. ' +
+      'This cost is then locked too, with only a tiny allowance.',
   },
   SURPLUS_AND_ACTIVATION_TIEBREAK: {
     title: 'Tie-break',
@@ -176,14 +185,14 @@ const STAGE_TEXT = {
 const STATUS_TEXT: Record<string, string> = {
   optimal: 'proven best',
   feasible_time_limited: 'stopped at the time limit with a valid plan, not proven best',
-  skipped_kept_stage_2: 'found nothing better in time, so the stage-2 plan was kept',
+  skipped_kept_stage_2: 'found nothing better in time, so the lowest-cost plan from stage 2 was kept',
   infeasible: 'no plan meets the hard constraints',
   solver_failed: 'the solver failed',
 }
 
 function stageValue(key: string, v: number | null) {
   if (v === null) return '—'
-  if (key === 'WEIGHTED_SHORTAGE') return `${shortage(v)} weighted units short`
+  if (key === 'WEIGHTED_SHORTAGE') return `${shortage(v)} units short (priority-weighted)`
   if (key === 'REALISED_COST_PROXY') return `${money(v)} EUR`
   return `score ${v.toFixed(1)}`
 }
