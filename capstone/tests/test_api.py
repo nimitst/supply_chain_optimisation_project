@@ -211,3 +211,19 @@ def test_decision_summary_links_versions_tradeoff_authority_and_limits(client, c
     alone = client.get(f"/api/runs/{b}/decision", params={"baseline": "none"}).json()
     assert alone["comparison"] is None
     assert client.get("/api/runs/RUN-NOPE/decision").status_code == 404
+
+
+@pytest.mark.skipif(not COMMITTED_RUN.exists(), reason="committed BASE@v1 run not present")
+def test_results_plan_constraints_and_trace(client, conn):
+    sign_in(client)
+    version = client.post("/api/datasets/BASE/versions", json={"purpose": "results test"}).json()["dataset_version_id"]
+    run = solved(conn, version, pol.create(conn, {**nm.default_policy(), "name": "RESA"}, "a", "test"))
+    plan = client.get(f"/api/runs/{run}/results/plan").json()
+    assert len(plan["weekly"]) == 12 and plan["shipments"] and plan["inventory"]
+    cons = client.get(f"/api/runs/{run}/results/constraints").json()
+    assert cons["families"] and all(b["week"] for b in cons["bottlenecks"])
+    starts = client.get(f"/api/runs/{run}/results/trace").json()
+    s = starts["served"][0]
+    tr = client.get(f"/api/runs/{run}/results/trace", params={k: s[k] for k in ("node", "material", "period")}).json()
+    assert tr["parts"] and abs(tr["residual_eur"]) < 1e-3 and tr["lineage"]
+    assert client.get(f"/api/runs/{run}/results/trace", params={"node": "NODE-9999", "material": "X", "period": "P01"}).status_code == 404

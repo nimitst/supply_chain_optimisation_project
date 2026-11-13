@@ -49,7 +49,8 @@ export default function RunDetail() {
       {run.state === 'QUEUED' && <CancelForm runId={run.run_id} onDone={reload} />}
       {run.state === 'SUCCEEDED' && (
         <p>
-          <Link to={`/compare?base=${encodeURIComponent(run.run_id)}`}>Compare with another run</Link>
+          <strong><Link to={`/runs/${encodeURIComponent(run.run_id)}/results`}>Results: plan by week, constraints, value trace</Link></strong>
+          {' · '}<Link to={`/compare?base=${encodeURIComponent(run.run_id)}`}>Compare with another run</Link>
           {bench && <> · <Link to={`/compare/benchmark?run=${encodeURIComponent(run.run_id)}`}>Compare with the
             published BASE benchmark</Link></>}
           {' · '}<Link to={`/graph?run=${encodeURIComponent(run.run_id)}`}>Show its flows on the supply graph</Link>

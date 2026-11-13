@@ -21,7 +21,7 @@ from psycopg.types.range import Range
 from pydantic import BaseModel, Field
 
 from capstone.analysis import compare as cmp
-from capstone.analysis import decision
+from capstone.analysis import decision, results
 from capstone.app import common, graph, incoterms
 from capstone.app.common import ERRORS, GraphUnavailable, explain, get_conn
 from capstone.db import authority, drafts
@@ -380,6 +380,47 @@ def run_benchmark(run_id: str, conn=Depends(get_conn), who=Depends(api_actor)):
         return plain(cmp.benchmark(conn, run_id))
     except (*ERRORS, cmp.EvidenceMissing) as e:
         raise refuse(e)
+
+
+# =============================================================================
+# Results of one run (CAP-F-021..F-023)
+# =============================================================================
+def _results(conn, run_id):
+    try:
+        return results.for_run(str(cmp.solved_run(conn, run_id)["dir"]))
+    except (*ERRORS, cmp.EvidenceMissing) as e:
+        raise refuse(e)
+
+
+@router.get("/runs/{run_id}/results/plan")
+def results_plan(run_id: str, conn=Depends(get_conn), who=Depends(api_actor)):
+    """Orders and boundary purchases, shipments, production, inventory and service, week by
+    week, with a weekly summary (CAP-F-021)."""
+    return plain(_results(conn, run_id).plan())
+
+
+@router.get("/runs/{run_id}/results/constraints")
+def results_constraints(run_id: str, conn=Depends(get_conn), who=Depends(api_actor)):
+    """What limits the plan: limits reached or nearly reached, MOQs setting the lot, safety
+    stock at its floor, SOFT buffers not met, approval gates and demand at risk (CAP-F-022)."""
+    return plain(_results(conn, run_id).constraints())
+
+
+@router.get("/runs/{run_id}/results/trace")
+def results_trace(run_id: str, node: str = "", material: str = "", period: str = "",
+                  conn=Depends(get_conn), who=Depends(api_actor)):
+    """Without a pool: where a trace can start. With one: where its value comes from, one step
+    back, each part linking to the pool it came from (CAP-F-023). For served demand, `lineage`
+    is the run's flat end-to-end cost_lineage.csv answer."""
+    r = _results(conn, run_id)
+    if not node:
+        return plain(r.trace_starts())
+    try:
+        out = r.trace(node, material, period)
+    except KeyError as e:
+        raise refuse(e)
+    out["lineage"] = r.lineage_of(node, material, period) if out["uses"]["served"] > 0 else []
+    return plain(out)
 
 
 # =============================================================================
