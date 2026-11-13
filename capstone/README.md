@@ -252,6 +252,29 @@ version. `... export BASE@v1 BASE@v2 out.csv` writes the schema-valid change set
 CAP-F-010: an Incoterm used by active contracts can't be deactivated, and a contract
 can't move to an inactive Incoterm.
 
+### Results of a run (CAP-F-021..F-023)
+
+In the app: a succeeded run's **Results** (`/app/runs/<run>/results`), read from the run's own
+files by `capstone/analysis/results.py`:
+
+- **Plan by week** (F-021): a weekly summary (demand, served, short, ordered, shipped,
+  received, produced, stock, cost added), then the detail behind it: orders and boundary
+  purchases, shipments (from site to site), transformations, every stock pool and service,
+  filterable by week and text
+- **Constraints and risk** (F-022): plain-language findings first, then the limits at or
+  near capacity (90% or more used, approval share caps included), the busiest constraint of
+  each kind, demand at risk, approval gates in the data (approvals not approved, inactive
+  contracts, contracts on an inactive Incoterm), SOFT buffers below target, orders at
+  exactly their MOQ, HARD buffers at their floor, and every constraint family. The plan is a
+  MILP, so there are no dual values; "at its limit" means no slack in this plan
+- **Value trace** (F-023): start from served demand or stock left at P12. A pool's value is
+  split into its parts: opening book value or stock carried from last week, each receipt
+  (the pool it was sent from, plus freight, duty, insurance and fixed shipment cost),
+  boundary purchases, and each transformation (its input pools, plus conversion, setup,
+  overhead and markup). Every part links to the pool it came from, back to the external
+  sources. The parts add up to the pool value (tested on every pool, within 0.001 EUR). For
+  served demand, the run's flat `cost_lineage.csv` answer is shown too
+
 ### Incoterms (CAP-F-007..F-010, D-013)
 
 In the app: **Incoterms** (`/app/incoterms`). For a dataset lineage's draft:
