@@ -20,6 +20,7 @@ from pathlib import Path
 import pandas as pd
 
 from capstone.analysis import compare as cmp
+from capstone.app import labels
 from capstone.db import drafts
 from capstone.db import policy as pol
 from capstone.db import publish as pb
@@ -72,17 +73,28 @@ def _versions(conn, run):
     }
 
 
-def _data_changes(conn, run):
-    """Field changes of the run's dataset version against its parent version, if it has one."""
+class _RunInputs:
+    """The run's own input CSVs as a data source, for naming IDs."""
+    def __init__(self, d):
+        self.d = Path(d) / "inputs" / "data"
+
+    def read(self, table):
+        return pd.read_csv(self.d / f"{table}.csv")
+
+
+def _data_changes(conn, run, names):
+    """Field changes of the run's dataset version against its parent version, if it has one,
+    each with its record in words."""
     v = pb.get_version(conn, run["dataset_version_id"])
     if not v["parent_dataset_version_id"]:
         return {"parent": None, "rows": [], "records": 0}
-    rows = drafts.change_set(conn, v["parent_dataset_version_id"], v["dataset_version_id"])
+    rows = [{**r, "record_label": names.key(r["business_key"])}
+            for r in drafts.change_set(conn, v["parent_dataset_version_id"], v["dataset_version_id"])]
     return {"parent": v["parent_dataset_version_id"], "rows": rows,
             "records": len({(r["master_name"], r["business_key"]) for r in rows})}
 
 
-def _demand_at_risk(d):
+def _demand_at_risk(d, names):
     """Demand not served, per plant and material, largest first."""
     ds = pd.read_csv(d / "solution" / "demand_service.csv")
     short = ds[ds["shortage_quantity"] > TOL]
@@ -91,7 +103,8 @@ def _demand_at_risk(d):
     g = short.groupby(["plant_id", "material_id"]).agg(shortage=("shortage_quantity", "sum"),
                                                        weeks=("period_id", lambda s: ", ".join(sorted(s))))
     g = g.sort_values("shortage", ascending=False).reset_index()
-    return [{"plant": r.plant_id, "material": r.material_id, "shortage": round(float(r.shortage), 3),
+    return [{"plant": r.plant_id, "material": r.material_id, "plant_name": names.one(r.plant_id) or r.plant_id,
+             "material_name": names.one(r.material_id) or r.material_id, "shortage": round(float(r.shortage), 3),
              "weeks": r.weeks} for r in g.itertuples()]
 
 
@@ -168,7 +181,7 @@ def _recommendation(run, validation, metrics, comparison):
     service = metrics["service_rate"]
     lines = [f"The plan serves {service:.2%} of demand"
              + (" in full" if service >= 1 - 1e-9 else f", leaving {metrics['shortage_quantity']:,.1f} units short")
-             + f" at a stage-2 cost of {metrics['resilience_metrics']['stage_2_value_cost_eur']:,.0f} EUR."]
+             + f", for a total plan cost of {metrics['resilience_metrics']['stage_2_value_cost_eur']:,.0f} EUR."]
     verdict = "ACT"
     if comparison:
         by = {m["metric_name"]: m for m in comparison["metrics"]}
@@ -213,6 +226,7 @@ def build(conn, run_id, baseline_id=None):
     d = Path(run["dir"])
     metrics = json.loads((d / "evaluation" / "metrics.json").read_text())
     versions = _versions(conn, run)
+    names = labels.Names(_RunInputs(d))
     options = baselines(conn, run)
     baseline_id = baseline_id if baseline_id is not None else (options[0]["run_id"] if options else "")
     comparison = cmp.explain_runs(conn, baseline_id, run_id) if baseline_id else None
@@ -223,7 +237,7 @@ def build(conn, run_id, baseline_id=None):
         "run": {k: run.get(k) for k in ("run_id", "label", "state", "freshness", "requested_by", "requested_at",
                                         "finished_at", "purpose", "dataset_version_id", "policy_configuration_id")},
         "versions": {k: v for k, v in versions.items() if k != "policy_content"},
-        "data_changes": _data_changes(conn, run),
+        "data_changes": _data_changes(conn, run, names),
         "comparison": comparison,
         "baselines": options,
         "plan": {k: metrics[k] for k in ("service_rate", "demand_quantity", "served_quantity", "shortage_quantity",
@@ -233,7 +247,7 @@ def build(conn, run_id, baseline_id=None):
                 | {"stage_2_value_cost_eur": metrics["resilience_metrics"]["stage_2_value_cost_eur"],
                    "active_contracts": metrics["resilience_metrics"]["active_contracts"],
                    "critical_service_rate": metrics["resilience_metrics"].get("critical_service_rate")},
-        "demand_at_risk": _demand_at_risk(d),
+        "demand_at_risk": _demand_at_risk(d, names),
         "validation": validation,
         "recommendation": {"verdict": verdict, "text": text,
                            "basis": "Generated from the evidence by fixed rules; the planner's own judgement is added separately."},
@@ -259,7 +273,8 @@ def markdown(s, planner_note=""):
     lines += ["## What changed", ""]
     if dc["parent"]:
         lines.append(f"{dc['records']} records changed against {dc['parent']}:")
-        lines += [f"- {x['change_type']} {x['master_name']} {x['business_key']} {x['field_name']}: "
+        lines += [f"- {x['change_type']} {x['master_name']} {x['business_key']}"
+                  f"{' (' + x['record_label'] + ')' if x['record_label'] else ''} {x['field_name']}: "
                   f"{x['old_value'] or '—'} -> {x['new_value'] or '—'} ({x['change_reason']})" for x in dc["rows"][:30]]
     if c and c["kind"] == "dataset":
         lines += [f"- Disruption: {x['target_label']} {x['start_period_id']}-{x['end_period_id']}: {x['notes']}"
@@ -270,8 +285,9 @@ def markdown(s, planner_note=""):
         lines.append("No baseline: the dataset has no parent version and no comparable run was chosen.")
     lines += ["", "## Plan", "",
               f"- Service {p['service_rate']:.2%} ({p['served_quantity']:,.1f} of {p['demand_quantity']:,.1f} units); "
-              f"weighted shortage {p['weighted_shortage']:.4g}",
-              f"- Stage 2 (served + closing value + non-capitalised cost): {p['stage_2_value_cost_eur']:,.2f} EUR",
+              f"{labels.label('weighted_shortage').lower()} {p['weighted_shortage']:.4g}",
+              f"- {labels.label('stage_2_value_cost_eur')}: {p['stage_2_value_cost_eur']:,.2f}. "
+              f"{labels.explain('stage_2_value_cost_eur')}",
               f"- Closing stock {p['closing_inventory_quantity']:,.1f} units worth {p['closing_inventory_value_eur']:,.2f} EUR; "
               f"{p['active_contracts']} active contracts", ""]
     if c:
@@ -282,11 +298,12 @@ def markdown(s, planner_note=""):
                                     "closing_inventory_quantity", "average_inventory_quantity", "expedited_quantity",
                                     "active_contracts") or (m["metric_name"].startswith("cost_") and abs(m["absolute_change"]) > 1):
                 f = {"EUR": "{:,.2f}", "fraction": "{:.2%}"}.get(m["unit"], "{:,.4g}")
-                lines.append(f"| {m['metric_name']} | {f.format(m['base_value'])} | {f.format(m['comparison_value'])} | "
+                lines.append(f"| {labels.label(m['metric_name'])} | {f.format(m['base_value'])} | {f.format(m['comparison_value'])} | "
                              f"{'+' if m['absolute_change'] >= 0 else ''}{f.format(m['absolute_change'])} |")
         lines.append("")
     lines += ["## Demand at risk", ""]
-    lines += ([f"- {x['plant']} {x['material']}: {x['shortage']:,.3f} units short in {x['weeks']}" for x in s["demand_at_risk"]]
+    lines += ([f"- {x['plant_name']} ({x['plant']}), {x['material_name']} ({x['material']}): "
+               f"{x['shortage']:,.3f} units short in {x['weeks']}" for x in s["demand_at_risk"]]
               or ["None: all demand is served."])
     lines += ["", "## Validation", "",
               f"- Independent validation: {'passed' if val['validation_pass'] else 'FAILED'}; "

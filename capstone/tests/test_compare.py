@@ -32,12 +32,26 @@ def test_a_run_compared_with_itself_changes_nothing():
     by_name = {r["metric_name"]: r for r in rows}
     assert by_name["service_rate"]["base_value"] == 1.0
     assert by_name["stage_2_value_cost_eur"]["base_value"] == pytest.approx(4416877.52, abs=0.01)
-    assert all(r["business_interpretation"].startswith("Unchanged") for r in rows)
+    assert all(r["business_interpretation"].startswith("No change") for r in rows)
 
 
 def test_interpretation_states_direction_and_size():
     text = cmp.interpretation("cost_freight_eur", "EUR", 1000.0, 1250.0, "Freight.")
-    assert text.startswith("up 250.00 EUR (+25.0%)")
+    assert text.startswith("Up 250.00 EUR (+25.00%). Transport cost")
+    # where one direction is better for the business, the text says which
+    assert ", worse." in cmp.interpretation("stage_2_value_cost_eur", "EUR", 100.0, 110.0, "")
+    assert ", better." in cmp.interpretation("service_rate", "fraction", 0.9, 0.95, "")
+    assert "percentage points" in cmp.interpretation("service_rate", "fraction", 0.9, 0.95, "")
+
+
+def test_every_metric_on_screen_has_a_plain_label_and_explanation():
+    from capstone.app import labels
+    names = [m[0] for m in cmp.METRICS] + ["served_value_eur", "served_quantity", "noncapitalised_cost_eur",
+                                           "critical_service_rate"]
+    for name in names:
+        g = labels.GLOSSARY.get(name)
+        assert g and g["label"] and g["explain"], name
+        assert "stage" not in g["label"].lower() and "_" not in g["label"], name
 
 
 psycopg = pytest.importorskip("psycopg")

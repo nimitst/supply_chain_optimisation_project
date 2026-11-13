@@ -29,6 +29,7 @@ from pathlib import Path
 import jsonschema
 import pandas as pd
 
+from capstone.app import labels
 from capstone.jobs import runs
 from capstone.paths import REPO_ROOT
 
@@ -179,13 +180,25 @@ METRICS = [
 
 
 def interpretation(name, unit, base, comp, text):
+    """A change in plain words (lead review): what moved, whether that is better or worse, and
+    what the measure means, from the shared glossary (capstone/app/labels.py)."""
+    meaning = labels.explain(name) or text
     change = comp - base
     if abs(change) <= 1e-6 * max(1.0, abs(base)):
-        return f"Unchanged. {text}"
-    direction = "up" if change > 0 else "down"
-    pct = f" ({change / base:+.1%})" if base else ""
-    amount = f"{abs(change):,.2f} EUR" if unit == "EUR" else f"{abs(change):,.4g} {unit}"
-    return f"{direction} {amount}{pct}. {text}"
+        return f"No change. {meaning}"
+    direction = "Up" if change > 0 else "Down"
+    pct = f" ({change / base:+.2%})" if base else ""
+    if unit == "EUR":
+        amount = f"{abs(change):,.2f} EUR"
+    elif unit == "fraction":
+        amount = f"{abs(change) * 100:.2f} percentage points"
+    else:
+        amount = f"{abs(change):,.4g} {unit}"
+    better = labels.GLOSSARY.get(name, {}).get("better")
+    verdict = ""
+    if better:
+        verdict = ", better" if (change > 0) == (better == "higher") else ", worse"
+    return f"{direction} {amount}{pct}{verdict}. {meaning}"
 
 
 # =============================================================================
@@ -286,7 +299,9 @@ def explain_runs(conn, base_run_id, comp_run_id):
               "base": float(r["base"]), "comparison": float(r["scenario"]), "change": float(r["change"])}
              for lane, r in lane_changes(base, comp).iterrows()]
     return {"kind": kind, "comparison_id": cid, "effect": EFFECT[kind],
-            "base": _card(base.run), "comparison": _card(comp.run), "metrics": rows, "lanes": lanes,
+            "base": _card(base.run), "comparison": _card(comp.run), "lanes": lanes,
+            "metrics": [{**r, "label": labels.label(r["metric_name"]), "explain": labels.explain(r["metric_name"])}
+                        for r in rows],
             "disruptions": disruptions(base, comp) if kind == "dataset" else [],
             "policy_changes": policy_changes(base, comp) if kind == "configuration" else []}
 
@@ -332,19 +347,21 @@ def summary(kind, cid, base, comp, rows):
              f"| {b['run_id']} | {b['freshness']} | {b['stage_1_status'] or 'not recorded'} |",
              f"| {c['run_id']} | {c['freshness']} | {c['stage_1_status'] or 'not recorded'} |", "",
              "## Headline", "",
-             f"- Service: {m['service_rate']['base_value']:.2%} -> {m['service_rate']['comparison_value']:.2%}; "
-             f"weighted shortage {m['weighted_shortage']['base_value']:.4g} -> {m['weighted_shortage']['comparison_value']:.4g}",
-             f"- Stage 2: {stage2['base_value']:,.2f} -> {stage2['comparison_value']:,.2f} EUR "
-             f"({stage2['absolute_change']:+,.2f}, {stage2['absolute_change'] / stage2['base_value']:+.2%})", "",
-             "## Cost components that moved", "", "| Component | Base | Comparison | Change |", "|---|---:|---:|---:|"]
-    lines += [f"| {r['metric_name'][5:-4].upper()} | {r['base_value']:,.2f} | {r['comparison_value']:,.2f} | "
+             f"- {labels.label('service_rate')}: {m['service_rate']['base_value']:.2%} -> "
+             f"{m['service_rate']['comparison_value']:.2%}; {labels.label('weighted_shortage').lower()} "
+             f"{m['weighted_shortage']['base_value']:.4g} -> {m['weighted_shortage']['comparison_value']:.4g}",
+             f"- {labels.label('stage_2_value_cost_eur')}: {stage2['base_value']:,.2f} -> {stage2['comparison_value']:,.2f} "
+             f"({stage2['absolute_change']:+,.2f}, {stage2['absolute_change'] / stage2['base_value']:+.2%})",
+             f"  _{labels.explain('stage_2_value_cost_eur')}_", "",
+             "## Cost components that moved", "", "| Cost | Base | Comparison | Change |", "|---|---:|---:|---:|"]
+    lines += [f"| {labels.label(r['metric_name'])} | {r['base_value']:,.2f} | {r['comparison_value']:,.2f} | "
               f"{r['absolute_change']:+,.2f} |" for r in movers]
-    lines += ["", "## Plan changes", "", "| Metric | Base | Comparison | Change |", "|---|---:|---:|---:|"]
+    lines += ["", "## Plan changes", "", "| Measure | Base | Comparison | Change |", "|---|---:|---:|---:|"]
     for name in ("shipped_quantity", "expedited_quantity", "expedited_share", "quantity_weighted_lead_weeks",
                  "average_inventory_quantity", "closing_inventory_quantity", "active_contracts", "active_shipments",
                  "production_quantity", "surge_quantity"):
         r = m[name]
-        lines.append(f"| {name} | {r['base_value']:,.4g} | {r['comparison_value']:,.4g} | {r['absolute_change']:+,.4g} |")
+        lines.append(f"| {labels.label(name)} | {r['base_value']:,.4g} | {r['comparison_value']:,.4g} | {r['absolute_change']:+,.4g} |")
     lines += ["", "## Lanes with the largest flow change", "",
               "| From | To | Mode | Expedited | Disrupted | Base | Comparison | Change |",
               "|---|---|---|---|---|---:|---:|---:|"]
@@ -381,7 +398,8 @@ def benchmark(conn, run_id):
     recon = json.loads((run["dir"] / "evaluation" / "reconciliation_summary.json").read_text())
 
     def row(grain, metric, unit, ours, theirs, rule=None):
-        return {"grain": grain, "metric": metric, "unit": unit, "run_value": ours, "reference_value": theirs,
+        return {"grain": grain, "metric": metric, "label": labels.label(metric), "explain": labels.explain(metric),
+                "unit": unit, "run_value": ours, "reference_value": theirs,
                 "difference": None if theirs is None else ours - theirs, "rule": rule}
     rows = [
         row("service", "service_rate", "fraction", r.metrics["service_rate"], ref["service_rate"]),

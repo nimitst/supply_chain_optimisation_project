@@ -1,0 +1,13 @@
+{
+  "_comment": "The main menu, in order, for every page: the React screens (App.tsx) and the server pages (capstone/app/templates/base.html) both read this file, so the menu is the same everywhere. 'server' pages are served by FastAPI; the others are React screens under /app.",
+  "items": [
+    {"label": "Datasets", "href": "/datasets", "server": true},
+    {"label": "Incoterms", "href": "/incoterms"},
+    {"label": "Policies", "href": "/policies", "server": true},
+    {"label": "Supply graph", "href": "/graph"},
+    {"label": "Solve runs", "href": "/runs"},
+    {"label": "Compare", "href": "/compare"},
+    {"label": "Decision summary", "href": "/decision"},
+    {"label": "Glossary", "href": "/glossary"}
+  ]
+}

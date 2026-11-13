@@ -1,17 +1,18 @@
 {% extends "base.html" %}{% block title %}{{ master }} · {{ lineage }}{% endblock %}
 {% block content %}
 <p><a href="/datasets">Datasets</a> › <a href="/datasets/{{ lineage|q }}">{{ lineage }}</a> › {{ master }}</p>
-<h1>{{ master }}</h1>
+<h1>{{ master|human }} <span class="note">({{ master }})</span></h1>
 <form method="get" role="search">
-  <label for="q">Find by business key</label>
+  <label for="q">Find by ID or name</label>
   <input id="q" name="q" value="{{ q }}"> <button type="submit">Search</button>
 </form>
 <p class="note">{{ total }} current record{{ 's' if total != 1 }}{% if total > rows|length %}, showing the first {{ rows|length }}{% endif %}.</p>
 <table>
-  <thead><tr><th scope="col">Business key</th>{% for c in columns %}<th scope="col">{{ c }}</th>{% endfor %}<th scope="col">Effective from</th></tr></thead>
+  <thead><tr><th scope="col">Record</th><th scope="col">What it is</th>{% for c in columns %}<th scope="col">{{ c|human }}</th>{% endfor %}<th scope="col">Effective from</th></tr></thead>
   <tbody>{% for r in rows %}
     <tr><td><a href="/datasets/{{ lineage|q }}/{{ master }}/{{ r.business_key|q }}">{{ r.business_key }}</a></td>
-    {% for c in columns %}<td>{{ r.content[c] if r.content[c] is not none else '—' }}</td>{% endfor %}
+    <td>{{ names.key(r.business_key) or '—' }}</td>
+    {% for c in columns %}<td>{{ names.value(r.content[c]) if r.content[c] is not none else '—' }}</td>{% endfor %}
     <td>{{ r.effective.lower|when }}</td></tr>
   {% endfor %}</tbody>
 </table>

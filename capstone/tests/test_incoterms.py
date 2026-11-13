@@ -2,8 +2,11 @@
 contracts, preview a change's impact, create a new rule, revise, refuse a deactivation that
 would strand active contracts, retire and keep history, publish. Rolled back; skipped without
 a database."""
+import pandas as pd
 import pytest
 
+from capstone.app.incoterms import contract_costs, estimated_costs
+from capstone.paths import REPO_ROOT
 from capstone.tests.test_api import client, conn, sign_in  # noqa: F401  (fixtures)
 
 LIST = "/api/datasets/BASE/incoterms"
@@ -101,3 +104,36 @@ def test_publish_shows_which_version_holds_the_change(client):
     ddp = client.get(f"{LIST}/DDP").json()
     assert version in ddp["history"][-1]["published_in"]
     assert any(e["version"] == version for e in ddp["effects"])
+
+
+RUN = REPO_ROOT / "capstone" / "artifacts" / "RUN-BASE-v1-20261020T101404Z"
+
+
+@pytest.mark.skipif(not (RUN / "solution" / "shipments.csv").exists(), reason="committed BASE run not present")
+def test_estimate_equals_what_the_model_charged_where_the_buyer_already_pays():
+    """EXW: the buyer pays every leg, so the run's ledger is the truth the estimate must match."""
+    run = {"dir": RUN, "run_id": RUN.name}
+    contracts = pd.read_csv(RUN / "inputs" / "data" / "supply_contracts.csv")
+    exw = set(contracts.loc[contracts["incoterm_code"] == "EXW", "contract_id"])
+    estimate, actual = estimated_costs(run, exw), contract_costs(run)
+    assert estimate
+    for contract, costs in estimate.items():
+        for comp in ("FREIGHT", "FIXED_SHIPMENT", "INSURANCE", "DUTY"):
+            assert costs.get(comp, 0.0) == pytest.approx(actual.get(contract, {}).get(comp, 0.0), abs=0.01)
+
+
+def test_moving_a_cost_to_the_buyer_is_priced_not_shown_as_zero(client):
+    sign_in(client)
+    cpt = client.get(f"{LIST}/CPT").json()                 # seller pays main carriage; 4 BASE contracts
+    imp = client.post(f"{LIST}/CPT/impact", json={"content": {**cpt["current"]["content"],
+                                                              "buyer_pays_main_carriage": True}}).json()
+    move = imp["responsibility_moves"][0]
+    if imp["cost_run"]:     # CPT contracts ship nothing in the BASE plan: said in words, not a bare 0
+        assert move["basis"] in ("estimate", "not shipped")
+        assert move["latest_run_eur"] > 0 if move["basis"] == "estimate" else "ship nothing" in move["effect"]
+    unused = next(r["code"] for r in client.get(LIST).json()["incoterms"] if r["active_contracts"] == 0)
+    content = client.get(f"{LIST}/{unused}").json()["current"]["content"]
+    imp = client.post(f"{LIST}/{unused}/impact", json={"content": {**content,
+                                                                   "buyer_pays_insurance": not content["buyer_pays_insurance"]}}).json()
+    assert imp["responsibility_moves"][0]["latest_run_eur"] is None
+    assert "no active contract" in imp["responsibility_moves"][0]["effect"]

@@ -1,4 +1,5 @@
 import { Navigate, NavLink, Route, Routes, useLocation } from 'react-router'
+import nav from './nav.json'
 import { useSession } from './session'
 import Login from './pages/Login'
 import Graph from './pages/Graph'
@@ -8,12 +9,10 @@ import { Benchmark, Compare } from './pages/Compare'
 import { IncotermList, IncotermNew, IncotermPage } from './pages/Incoterms'
 import Decision from './pages/Decision'
 import Results from './pages/Results'
+import GlossaryPage from './pages/GlossaryPage'
 
-// Screens not moved to React yet are still the server pages; these links leave the app.
-const SERVER_PAGES = [
-  ['/datasets', 'Datasets'],
-  ['/policies', 'Policies'],
-]
+// One main menu for every page (frontend/src/nav.json, also read by the server pages).
+// Screens not moved to React yet are server pages: plain links that leave the app.
 
 export default function App() {
   const { me, loading, signOut } = useSession()
@@ -28,16 +27,13 @@ export default function App() {
     <>
       <a className="skip" href="#main">Skip to content</a>
       <header>
-        <strong>CAP-001 Supply planning</strong>
+        <a className="brand" href="/"><strong>CAP-001 Supply planning</strong></a>
         {me && (
           <>
             <nav aria-label="Main">
-              <NavLink to="/graph">Supply graph</NavLink>
-              <NavLink to="/runs">Solve runs</NavLink>
-              <NavLink to="/compare">Compare</NavLink>
-              <NavLink to="/decision">Decision summary</NavLink>
-              <NavLink to="/incoterms">Incoterms</NavLink>
-              {SERVER_PAGES.map(([href, label]) => <a key={href} href={href}>{label}</a>)}
+              {nav.items.map((item) => 'server' in item && item.server
+                ? <a key={item.href} href={item.href}>{item.label}</a>
+                : <NavLink key={item.href} to={item.href}>{item.label}</NavLink>)}
             </nav>
             <span className="who">
               Signed in as <strong>{me.actor}</strong> · roles: {me.roles.join(', ') || 'none'}
@@ -56,6 +52,7 @@ export default function App() {
           <Route path="/compare" element={<Compare />} />
           <Route path="/compare/benchmark" element={<Benchmark />} />
           <Route path="/decision" element={<Decision />} />
+          <Route path="/glossary" element={<GlossaryPage />} />
           <Route path="/incoterms" element={<IncotermList />} />
           <Route path="/incoterms/new" element={<IncotermNew />} />
           <Route path="/incoterms/:lineage/:code" element={<IncotermPage />} />

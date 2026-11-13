@@ -80,7 +80,7 @@ def test_edit_becomes_draft_then_publish(client, conn):
     r = client.post("/datasets/BASE/supply_contracts/CTR-00016/edit", data=form)
     assert "Saved as a new version" in r.text
     lineage = client.get("/datasets/BASE").text
-    assert "supplier raised MOQ" in lineage and "minimum_order_quantity" in lineage
+    assert "supplier raised MOQ" in lineage and "Minimum order quantity" in lineage
     r = client.post("/datasets/BASE/publish", data={"purpose": "MOQ change"})
     published = re.search(r"Published (BASE@v\d+)", r.text).group(1)
     assert "No unpublished changes" in r.text and published in r.text
@@ -117,3 +117,23 @@ def test_solve_launched_from_the_app(client, conn):
     assert "QUEUED" in client.get("/runs/table").text
     detail = client.get(f"/runs/{run_id}").text
     assert version in detail and "launched from the app" in detail
+
+
+def test_every_page_has_the_same_main_menu(client):
+    """Lead review: every tab is reachable from every page. Server pages and React screens share
+    frontend/src/nav.json; React screens are linked under /app, never the old server versions."""
+    import json
+    import re
+    from capstone.paths import REPO_ROOT
+    items = json.loads((REPO_ROOT / "frontend" / "src" / "nav.json").read_text())["items"]
+    assert {"Datasets", "Incoterms", "Policies", "Supply graph", "Solve runs", "Compare", "Decision summary",
+            "Glossary"} == {i["label"] for i in items}
+    login(client)
+    for url in ["/", "/datasets", "/datasets/BASE", "/datasets/BASE/materials", "/policies"]:
+        menu = re.search(r'<nav aria-label="Main">(.*?)</nav>', client.get(url).text, re.S).group(1)
+        links = re.findall(r'<a href="([^"]+)"[^>]*>([^<]+)</a>', menu)
+        assert [label for _, label in links] == [i["label"] for i in items], url
+        for (href, _), item in zip(links, items):
+            assert href == (item["href"] if item.get("server") else "/app" + item["href"]), (url, href)
+    app_src = (REPO_ROOT / "frontend" / "src" / "App.tsx").read_text()
+    assert "nav.json" in app_src and "nav.items.map" in app_src

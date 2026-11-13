@@ -1,11 +1,11 @@
 <table>
   <caption class="note" style="text-align:left">Refreshes every 5 seconds. Labels say whether a result is current, stale, time-limited or heuristic.</caption>
   <thead><tr><th scope="col">Run</th><th scope="col">Status</th><th scope="col">Dataset version</th><th scope="col">Policy</th>
-  <th scope="col" class="num">Weighted shortage</th><th scope="col" class="num">Stage 2 (EUR)</th><th scope="col">Progress / outcome</th></tr></thead>
+  <th scope="col" class="num">Unmet demand (priority-weighted)</th><th scope="col" class="num">Total plan cost (EUR)</th><th scope="col">Progress / outcome</th></tr></thead>
   <tbody>
   {% for r in runs %}
   <tr>
-    <td><a href="/runs/{{ r.run_id|q }}">{{ r.run_id }}</a><br><span class="note">by {{ r.requested_by }}, {{ r.requested_at|when }}</span></td>
+    <td><a href="/app/runs/{{ r.run_id|q }}">{{ r.run_id }}</a><br><span class="note">by {{ r.requested_by }}, {{ r.requested_at|when }}</span></td>
     <td>{% include "_run_tag.html" %}</td>
     <td>{{ r.dataset_version_id }}</td><td>{{ r.policy_configuration_id }}</td>
     <td class="num">{{ r.stage_1_shortage|shortage }}</td>
