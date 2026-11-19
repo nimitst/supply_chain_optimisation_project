@@ -76,7 +76,7 @@ export default function Graph() {
         <RunTag label={data.run.label} /></p>}
       {data.changes.length > 0 && <p>{data.changes.length} field change{data.changes.length !== 1 && 's'} in this draft
         touch {data.changed.nodes.length} site{data.changed.nodes.length !== 1 && 's'}; see{' '}
-        <a href={`/datasets/${encodeURIComponent(data.lineage)}`}>the draft</a>.</p>}
+        <Link to={`/datasets/${encodeURIComponent(data.lineage)}`}>the draft</Link>.</p>}
 
       <div className="zoom" role="group" aria-label="Zoom">
         <button type="button" className="secondary small" onClick={() => setZoom(ZOOMS[Math.max(0, ZOOMS.indexOf(zoom) - 1)])}
@@ -132,7 +132,7 @@ export default function Graph() {
             : found?.kind === 'supplier' && data.supplier ? (
               <>
                 <h2 id="facts-h">{found.id} · {String(data.supplier.supplier_name)}</h2>
-                <p><a href={`/datasets/${encodeURIComponent(data.lineage)}/supplier_organisations/${found.id}`}>Record and history</a></p>
+                <p><Link to={`/datasets/${encodeURIComponent(data.lineage)}/supplier_organisations/record?key=${encodeURIComponent(found.id)}`}>Record and history</Link></p>
                 <table><tbody>
                   <tr><th scope="row">Headquarters</th><td>{data.supplier.hq_country_code} · {data.supplier.region_code}</td></tr>
                   <tr><th scope="row">Financial risk</th><td>{data.supplier.financial_risk_band}</td></tr>
@@ -145,7 +145,7 @@ export default function Graph() {
             ) : found?.kind === 'material' && data.material_facts ? (
               <>
                 <h2 id="facts-h">{found.id} · {String(data.material_facts.material_name)}</h2>
-                <p><a href={`/datasets/${encodeURIComponent(data.lineage)}/materials/${found.id}`}>Record and history</a></p>
+                <p><Link to={`/datasets/${encodeURIComponent(data.lineage)}/materials/record?key=${encodeURIComponent(found.id)}`}>Record and history</Link></p>
                 <table><tbody>
                   <tr><th scope="row">Stage, family</th><td>{data.material_facts.material_stage}, {data.material_facts.material_family}</td></tr>
                   <tr><th scope="row">Criticality</th><td>{data.material_facts.criticality_class}</td></tr>
@@ -247,7 +247,7 @@ function NodePanel({ data, link, name }: { data: GraphResponse; link: LinkFn; na
     <>
       <h2 id="facts-h">{id} · {String(n.node_name)}</h2>
       <p>
-        <a href={`/datasets/${encodeURIComponent(data.lineage)}/network_nodes/${id}`}>Record and history</a>
+        <Link to={`/datasets/${encodeURIComponent(data.lineage)}/network_nodes/record?key=${encodeURIComponent(id)}`}>Record and history</Link>
         {f.supplier && <> · supplier <Link to={link(String(f.supplier.supplier_id))}>{String(f.supplier.supplier_name)}</Link></>}
       </p>
       <table><tbody>

@@ -287,7 +287,7 @@ function DraftChanges({ lineage, rows, onPublished }:
         <input id="purpose" value={purpose} onChange={(e) => setPurpose(e.target.value)} required minLength={3} size={50} />{' '}
         <button type="submit">Publish</button>
         <p className="note">Needs the PUBLISHER role. Publishing validates the complete dataset and refuses it if anything is invalid.
-          {' '}<a href={`/datasets/${enc(lineage)}`}>See every change in the draft</a>.</p>
+          {' '}<Link to={`/datasets/${enc(lineage)}`}>See every change in the draft</Link>.</p>
         <ErrorBanner message={error} />
       </form>
     </section>

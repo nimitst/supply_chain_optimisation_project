@@ -126,6 +126,49 @@ def dataset_list(conn=Depends(get_conn), who=Depends(api_actor)):
     return plain(common.lineages(conn))
 
 
+def _names(conn, lineage):
+    """Plain names for the IDs in this lineage's current records (lead review: names, not IDs)."""
+    return labels.Names(mr.MasterLineage(lineage, conn))
+
+
+def _name_map(names, values):
+    """{id: plain name} for every known ID in `values`, including each part of a composite key."""
+    out = {}
+    for v in values:
+        if not isinstance(v, str):
+            continue
+        for part in [v, *v.split("|")]:
+            if part not in out and (n := names.one(part)):
+                out[part] = n
+    return out
+
+
+@router.get("/packages")
+def packages(conn=Depends(get_conn), who=Depends(api_actor)):
+    """Supplied source packages in raw storage, each checked against its manifest on import."""
+    rows = conn.execute("SELECT package_id, dataset_sha256, loaded_at FROM raw.source_package ORDER BY 1").fetchall()
+    return plain([{"package_id": p, "sha": h, "loaded": t} for p, h, t in rows])
+
+
+class NewDataset(BaseModel):
+    lineage_id: str = Field(pattern=r"^[A-Z][A-Z0-9-]{1,29}$")
+    package_id: str
+    reason: str = Field(min_length=3)
+
+
+@router.post("/datasets", status_code=201, dependencies=writes)
+def new_dataset(body: NewDataset, conn=Depends(get_conn), who=Depends(api_actor)):
+    """Start a new dataset (lineage) from a supplied package (CAP-F-030): the first version of
+    every record, then edit its draft and publish. It shares nothing with other datasets."""
+    if conn.execute("SELECT 1 FROM master.record_version WHERE lineage_id = %s LIMIT 1", (body.lineage_id,)).fetchone():
+        raise HTTPException(409, f"A dataset called {body.lineage_id} already exists; choose another name.")
+    try:
+        _, message = mr.import_package(conn, body.package_id, body.lineage_id, who, body.reason)
+    except ERRORS as e:
+        raise refuse(e)
+    return {"lineage_id": body.lineage_id, "package_id": body.package_id, "result": message}
+
+
 @router.get("/datasets/{lineage}")
 def dataset(lineage: str, conn=Depends(get_conn), who=Depends(api_actor)):
     versions = conn.execute(f"SELECT {', '.join(pb.VERSION_COLUMNS)} FROM master.published_version"
@@ -134,8 +177,13 @@ def dataset(lineage: str, conn=Depends(get_conn), who=Depends(api_actor)):
                                " AND superseded_at IS NULL AND active_flag GROUP BY 1", (lineage,)).fetchall())
     if not versions and not counts:
         raise HTTPException(404, f"No dataset called {lineage}.")
+    draft = drafts.pending(conn, lineage)
+    names = _names(conn, lineage)
+    for c in draft["changes"]:
+        c["record_name"] = names.key(c["business_key"])
+    draft["names"] = _name_map(names, [x for c in draft["changes"] for x in (c["old_value"], c["new_value"])])
     return plain({"lineage_id": lineage, "versions": [dict(zip(pb.VERSION_COLUMNS, v)) for v in versions],
-                  "draft": drafts.pending(conn, lineage),
+                  "draft": draft,
                   "masters": [{"name": m, "current_records": counts.get(m, 0)} for m in sorted(raw_masters())]})
 
 
@@ -173,10 +221,17 @@ def _master(master):
 def records(lineage: str, master: str, q: str = "", limit: int = 200, conn=Depends(get_conn),
             who=Depends(api_actor)):
     _master(master)
-    rows = [r for r in mr.current(conn, lineage, master) if q.lower() in r["business_key"].lower()]
+    names = _names(conn, lineage)
+    needle = q.lower()       # the key or its names: "Dortmund" finds NODE-0036 records
+    rows = []
+    for r in mr.current(conn, lineage, master):
+        r["name"] = names.key(r["business_key"])
+        if needle in r["business_key"].lower() or needle in r["name"].lower():
+            rows.append(r)
+    shown = rows[:max(1, min(limit, 1000))]
     return plain({"lineage_id": lineage, "master": master, "key": raw_masters()[master]["key"],
-                  "columns": list(mr.row_schema(master)["properties"]), "total": len(rows),
-                  "records": rows[:max(1, min(limit, 1000))]})
+                  "columns": list(mr.row_schema(master)["properties"]), "total": len(rows), "records": shown,
+                  "names": _name_map(names, [v for r in shown for v in r["content"].values()])})
 
 
 @router.get("/datasets/{lineage}/masters/{master}/records/{key:path}")
@@ -189,7 +244,10 @@ def record(lineage: str, master: str, key: str, conn=Depends(get_conn), who=Depe
     schema = mr.row_schema(master)["properties"]
     fields = [{"name": n, "type": spec["type"], "enum": spec.get("enum"), "key": n in raw_masters()[master]["key"]}
               for n, spec in schema.items()]
-    return plain({"current": current[0] if current else None, "history": history, "fields": fields})
+    names = _names(conn, lineage)
+    return plain({"current": current[0] if current else None, "history": history, "fields": fields,
+                  "name": names.key(key),
+                  "names": _name_map(names, [v for h in history for v in h["content"].values()])})
 
 
 class Revise(BaseModel):
@@ -312,9 +370,17 @@ def incoterm_impact(lineage: str, code: str, body: Proposed, conn=Depends(get_co
 # =============================================================================
 @router.get("/policies")
 def policies(conn=Depends(get_conn), who=Depends(api_actor)):
-    rows = conn.execute(f"SELECT {', '.join(pol.COLUMNS)} FROM governance.policy_configuration"
-                        " ORDER BY name, version_number DESC").fetchall()
-    return plain([dict(zip(pol.COLUMNS, r)) for r in rows])
+    rows = [dict(zip(pol.COLUMNS, r)) for r in conn.execute(
+        f"SELECT {', '.join(pol.COLUMNS)} FROM governance.policy_configuration"
+        " ORDER BY name, version_number DESC").fetchall()]
+    # A policy isn't tied to one dataset: name the IDs it mentions from BASE's current records
+    names = _names(conn, "BASE")
+    for r in rows:
+        c = r["content"]
+        ids = [e["business_key"] for e in c.get("exceptions", [])]
+        ids += [x for pool in c.get("resilience", {}).get("soft_safety_stock_pools", []) for x in pool.split("/")]
+        r["names"] = _name_map(names, ids)
+    return plain(rows)
 
 
 def _run(r):

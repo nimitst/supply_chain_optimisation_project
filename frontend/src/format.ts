@@ -42,3 +42,6 @@ export function change(v: number | null | undefined, unit: string): string {
   const text = unit === 'fraction' ? `${(v * 100).toFixed(2)} pts` : inUnit(Math.abs(v), unit)
   return `${v > 0 ? '+' : '−'}${text}`
 }
+
+// A table or field name in words: 'supply_contracts' -> 'Supply contracts'
+export const human = (s: string) => s.replace(/_/g, ' ').replace(/^./, (c) => c.toUpperCase())
