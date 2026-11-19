@@ -1,0 +1,20 @@
+screen call,request,status,median_s,p95_s,max_s,within_2s
+Datasets,GET /api/datasets,200,0.013,0.031,0.031,True
+One dataset: draft and versions,GET /api/datasets/BASE,200,0.101,0.137,0.137,True
+Table search by name,GET /api/datasets/BASE/masters/supply_contracts?q=Clearwater&limit=500,200,0.02,0.023,0.023,True
+Largest table (first 500),GET /api/datasets/BASE/masters/terminal_demand?limit=500,200,0.029,0.03,0.03,True
+Record and history,GET /api/datasets/BASE/masters/supply_contracts/records/CTR-00066,200,0.02,0.021,0.021,True
+Policies,GET /api/policies,200,0.018,0.018,0.018,True
+Incoterms,GET /api/datasets/BASE/incoterms,200,0.092,0.131,0.131,True
+One Incoterm with effects,GET /api/datasets/BASE/incoterms/FCA,200,0.102,0.133,0.133,True
+Incoterm impact preview,POST /api/datasets/BASE/incoterms/FCA/impact,200,0.084,0.103,0.103,True
+Supply graph,GET /api/graph?source=BASE@v1,200,0.018,0.02,0.02,True
+Solve runs,GET /api/runs?limit=50,200,0.002,0.002,0.002,True
+One run,GET /api/runs/RUN-BASE-v1-20261106T120940Z-0e70ee,200,0.002,0.002,0.002,True
+Results: plan by week,GET /api/runs/RUN-BASE-v1-20261106T120940Z-0e70ee/results/plan,200,0.027,0.027,0.027,True
+Results: constraints and risk,GET /api/runs/RUN-BASE-v1-20261106T120940Z-0e70ee/results/constraints,200,0.012,0.016,0.016,True
+Results: value trace,GET /api/runs/RUN-BASE-v1-20261106T120940Z-0e70ee/results/trace,200,0.004,0.004,0.004,True
+Comparison of two runs,GET /api/comparisons?base=RUN-BASE-v1-20261106T120940Z-0e70ee&compare=RUN-BASE-v1-20261105T114909Z-10c5e2,200,0.019,0.02,0.02,True
+Benchmark reproduction,GET /api/runs/RUN-BASE-v1-20261106T120940Z-0e70ee/benchmark,200,0.008,0.009,0.009,True
+Decision summary,GET /api/runs/RUN-BASE-v1-20261105T114909Z-10c5e2/decision?baseline=RUN-BASE-v1-20261106T120940Z-0e70ee,200,0.027,0.028,0.028,True
+Glossary,GET /api/glossary,200,0.001,0.001,0.001,True
