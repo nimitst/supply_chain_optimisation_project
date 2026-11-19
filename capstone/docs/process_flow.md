@@ -20,9 +20,11 @@ flowchart TD
     C1 -- no --> CX[nothing published<br/>fix the draft]
     C1 -- yes --> S["<b>5 · Solve</b>: queue a run on the<br/>published dataset + a policy<br/>PLANNER · app"]
     P["<b>4 · Policy</b> configuration, e.g. DEFAULT@v1<br/>POLICY_OWNER · CLI<br/>exceptions approved by a second person"] --> S
-    S --> S1[worker solves: shortage first,<br/>then value and cost, then tie-break]
-    S1 -- no feasible plan --> SI[INFEASIBLE<br/>with the solver's explanation]
-    S1 --> S2{independent validator<br/>agrees?}
+    S --> W1["<b>5a · Serve customers</b><br/>find the smallest possible unmet demand,<br/>high-priority customers counted more"]
+    W1 -- "kept fixed: never trade<br/>customers for savings" --> W2["<b>5b · Lowest total cost</b><br/>among plans with that unmet demand,<br/>the cheapest (goods value + costs)"]
+    W2 -- "kept fixed: cost stays<br/>at that level" --> W3["<b>5c · Choose among equals</b><br/>if several plans are still equally good,<br/>take the one with the least leftover stock<br/>and fewest contracts, shipments and runs"]
+    S -- no feasible plan --> SI[INFEASIBLE<br/>with the solver's explanation]
+    W3 --> S2{independent validator<br/>agrees?}
     S2 -- no --> SX[FAILED<br/>never shown as a valid plan]
     S2 -- yes --> S3[SUCCEEDED<br/>CURRENT until its dataset<br/>or policy changes]
     S3 --> D["<b>6 · Compare and decide</b><br/>stress scenario vs BASE, then the<br/>decision summary · weeks 5–6"]
@@ -31,6 +33,21 @@ flowchart TD
     classDef refused stroke:#cf222e,stroke-width:2px,stroke-dasharray:4 3
     class AX,BX,CX,SI,SX refused
 ```
+
+**Why the solve has three steps in this order (5a → 5b → 5c).** The task sets the
+priority (CAP-M-004): customers first, then money, then tidiness.
+
+- **5a first** because a missed delivery matters more than any cost saving. Once the
+  smallest unmet demand is found it is kept fixed, so 5b can never buy a cheaper plan
+  by letting customers go short.
+- **5b** then looks only at plans that serve customers that well, and picks the one with
+  the lowest total cost.
+- **5c, the "tie-break"**, is needed because many plans often have the same unmet demand
+  *and* the same cost. A tie-break is just the rule for choosing between them: prefer
+  the plan that leaves the least stock sitting unused at the end of week 12 and opens
+  the fewest contracts, shipments and production runs, i.e. the simplest plan to run.
+  Cost is held at the 5b level (the policy may allow a small slack, at most 5%; the
+  default allows none).
 
 Dashed red boxes are refusals. Withdrawing a published version (PUBLISHER) stops new
 solves on it and marks results that used it STALE.
