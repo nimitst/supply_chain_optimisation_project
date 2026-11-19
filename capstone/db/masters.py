@@ -112,8 +112,9 @@ def horizon_start(rows):
     return datetime.combine(date.fromisoformat(first["week_start_date"]), datetime.min.time(), timezone.utc)
 
 
-def import_package(conn, package_id, lineage_id=None, actor_id="system:import"):
-    """First version of every record in a raw package. All 25 masters in one transaction."""
+def import_package(conn, package_id, lineage_id=None, actor_id="system:import", reason=None):
+    """First version of every record in a raw package. All 25 masters in one transaction.
+    A different `lineage_id` starts a new, independent dataset from the same package."""
     lineage_id = lineage_id or package_id
     cur = conn.cursor()
     cur.execute("SELECT manifest FROM raw.source_package WHERE package_id = %s", (package_id,))
@@ -124,7 +125,7 @@ def import_package(conn, package_id, lineage_id=None, actor_id="system:import"):
     cur.execute("SELECT file_name, content FROM raw.source_file WHERE package_id = %s", (package_id,))
     files = {name: bytes(content) for name, content in cur.fetchall()}
     return import_files(conn, files, lineage_id, package_id, found[0].get("schema_version", "unknown"), actor_id,
-                        f"imported from source package {package_id}")
+                        f"imported from source package {package_id}" + (f": {reason}" if reason else ""))
 
 
 def import_files(conn, files, lineage_id, package_id, schema_version, actor_id, reason):

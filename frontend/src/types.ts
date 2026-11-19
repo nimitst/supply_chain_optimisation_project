@@ -373,3 +373,105 @@ export interface DecisionSummary {
   limitations: string[]
   markdown: string
 }
+
+// ---- Datasets, records and policies (CAP-F-001..F-004, F-014, F-030) ----
+export interface LineageSummary extends Lineage {
+  package: string | null
+  current: number
+  versions: number
+  last_change: string
+  sha: string | null
+  loaded: string | null
+}
+
+export interface DatasetVersion {
+  dataset_version_id: string
+  version_number: number
+  parent_dataset_version_id: string | null
+  source_package_unchanged: boolean
+  published_at: string
+  published_by: string
+  purpose: string
+  resolved_record_version_count: number
+  dataset_content_hash: string
+  withdrawn_at: string | null
+  withdrawal_reason: string | null
+}
+
+export interface DraftChange extends ChangeRow {
+  affected_periods: string | null
+  record_name: string
+}
+
+export interface DatasetDetail {
+  lineage_id: string
+  versions: DatasetVersion[]
+  draft: { parent: string | null; changed_records?: number; changes: DraftChange[]; names?: Record<string, string> }
+  masters: { name: string; current_records: number }[]
+}
+
+export type Cell = string | number | boolean | null
+
+export interface MasterRecord {
+  record_version_id: string
+  business_key: string
+  name: string
+  content: Record<string, Cell>
+  effective: { lower: string | null; upper: string | null }
+}
+
+export interface MasterRecords {
+  lineage_id: string
+  master: string
+  key: string[]
+  columns: string[]
+  total: number
+  records: MasterRecord[]
+  names: Record<string, string>
+}
+
+export interface FieldSpec { name: string; type: string | string[]; enum: string[] | null; key: boolean }
+
+export interface RecordDetail {
+  current: (RecordVersion<Record<string, Cell>> & { business_key: string }) | null
+  history: RecordVersion<Record<string, Cell>>[]
+  fields: FieldSpec[]
+  name: string
+  names: Record<string, string>
+}
+
+export interface PolicyException {
+  exception_id: string
+  master: string
+  business_key: string
+  field: string
+  original_value: Cell
+  effective_value: Cell
+  reason: string
+  approved_by: string
+}
+
+export interface Policy {
+  policy_configuration_id: string
+  name: string
+  version_number: number
+  parent_id: string | null
+  content: {
+    description?: string
+    objective: {
+      shortage_weights: { basis: string; priority_class_override?: Record<string, number> }
+      stage_2_lock_relative: number
+      tiebreak_weights: { terminal_surplus_per_unit: number; per_activation: number }
+    }
+    resilience?: { enforce_safety_stock?: string[]; safety_stock_multiplier?: number;
+                   soft_safety_stock_from_period?: string; soft_safety_stock_pools?: string[] }
+    exceptions: PolicyException[]
+  }
+  content_hash: string
+  created_by: string
+  created_at: string
+  reason: string
+  withdrawn_at: string | null
+  withdrawal_reason: string | null
+  names: Record<string, string>
+}

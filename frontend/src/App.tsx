@@ -10,6 +10,8 @@ import { IncotermList, IncotermNew, IncotermPage } from './pages/Incoterms'
 import Decision from './pages/Decision'
 import Results from './pages/Results'
 import GlossaryPage from './pages/GlossaryPage'
+import { DatasetList, DatasetPage, MasterPage, RecordNew, RecordPage } from './pages/Datasets'
+import Policies from './pages/Policies'
 
 // One main menu for every page (frontend/src/nav.json, also read by the server pages).
 // Screens not moved to React yet are server pages: plain links that leave the app.
@@ -53,6 +55,12 @@ export default function App() {
           <Route path="/compare/benchmark" element={<Benchmark />} />
           <Route path="/decision" element={<Decision />} />
           <Route path="/glossary" element={<GlossaryPage />} />
+          <Route path="/datasets" element={<DatasetList />} />
+          <Route path="/datasets/:lineage" element={<DatasetPage />} />
+          <Route path="/datasets/:lineage/:master" element={<MasterPage />} />
+          <Route path="/datasets/:lineage/:master/record" element={<RecordPage />} />
+          <Route path="/datasets/:lineage/:master/new" element={<RecordNew />} />
+          <Route path="/policies" element={<Policies />} />
           <Route path="/incoterms" element={<IncotermList />} />
           <Route path="/incoterms/new" element={<IncotermNew />} />
           <Route path="/incoterms/:lineage/:code" element={<IncotermPage />} />

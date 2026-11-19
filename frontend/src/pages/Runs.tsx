@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
+import { Link, useSearchParams } from 'react-router'
 import { api } from '../api'
 import { ErrorBanner, ExportTable, RunTag } from '../components'
 import { money, shortage, when } from '../format'
@@ -26,8 +26,12 @@ export default function Runs() {
 
 function Launch({ choices, onQueued }: { choices: RunsResponse['can_solve']; onQueued: () => void }) {
   const { me } = useSession()
-  const [version, setVersion] = useState(choices.dataset_versions[0] ?? '')
-  const [policy, setPolicy] = useState(choices.policies[0] ?? '')
+  // "Solve" on a dataset version opens this page with ?dataset=<version> already chosen
+  const [params] = useSearchParams()
+  const wanted = params.get('dataset') ?? ''
+  const [version, setVersion] = useState(choices.dataset_versions.includes(wanted) ? wanted : choices.dataset_versions[0] ?? '')
+  const wantedPolicy = params.get('policy') ?? ''
+  const [policy, setPolicy] = useState(choices.policies.includes(wantedPolicy) ? wantedPolicy : choices.policies[0] ?? '')
   const [purpose, setPurpose] = useState('')
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ ok?: Run; error?: string }>({})

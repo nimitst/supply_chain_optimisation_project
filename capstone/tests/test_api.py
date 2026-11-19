@@ -82,6 +82,40 @@ def test_datasets_records_and_history(client):
     assert client.get("/api/datasets/BASE/masters/nope").status_code == 404
 
 
+def test_records_carry_plain_names_and_search_by_name(client):
+    """Lead review: screens show names, not IDs. A site is found by its name, and the IDs a
+    contract refers to come back with their names."""
+    sign_in(client)
+    node = client.get("/api/datasets/BASE/masters/network_nodes", params={"limit": 1}).json()["records"][0]
+    assert node["name"] == node["content"]["node_name"]
+    found = client.get("/api/datasets/BASE/masters/network_nodes", params={"q": node["name"]}).json()
+    assert node["business_key"] in [r["business_key"] for r in found["records"]]
+    rec = client.get(CONTRACT).json()
+    assert rec["name"].startswith("contract for ")
+    ids = [v for v in rec["current"]["content"].values() if isinstance(v, str) and v in rec["names"]]
+    assert ids, "the contract's references should be named"
+    assert all("names" in p for p in client.get("/api/policies").json())
+
+
+def test_start_a_new_dataset_from_a_package(client, conn):
+    """CAP-F-030: a user starts their own dataset from a supplied package, in the app. It is
+    independent of BASE, its name can't be reused, and it needs the IMPORTER role."""
+    sign_in(client, "visitor")
+    body = {"lineage_id": "TEST-NEW", "package_id": "BASE", "reason": "my own data reality"}
+    assert client.post("/api/datasets", json=body).status_code == 403
+    sign_in(client)
+    assert "BASE" in [p["package_id"] for p in client.get("/api/packages").json()]
+    r = client.post("/api/datasets", json=body)
+    assert r.status_code == 201, r.text
+    new = client.get("/api/datasets/TEST-NEW").json()
+    assert new["versions"] == [] and sum(m["current_records"] for m in new["masters"]) > 0
+    rec = client.get("/api/datasets/TEST-NEW/masters/supply_contracts/records/CTR-00016").json()
+    assert "my own data reality" in rec["current"]["change_reason"]
+    assert client.post("/api/datasets", json=body).status_code == 409
+    assert client.post("/api/datasets", json={**body, "lineage_id": "bad name"}).status_code == 422
+    assert client.post("/api/datasets", json={**body, "lineage_id": "TEST-X", "package_id": "NOPE"}).status_code == 404
+
+
 def test_edit_draft_publish(client, conn):
     sign_in(client)
     current = client.get(CONTRACT).json()["current"]
@@ -92,6 +126,7 @@ def test_edit_draft_publish(client, conn):
     assert r.json()["content"]["minimum_order_quantity"] == 400.0
     draft = client.get("/api/datasets/BASE").json()["draft"]
     assert any(c["field_name"] == "minimum_order_quantity" for c in draft["changes"])
+    assert all(c["record_name"].startswith("contract for ") for c in draft["changes"] if c["business_key"] == "CTR-00016")
 
     # the same edit again, from the version the user had open, is stale
     r = client.post(f"{CONTRACT}/versions", json={
