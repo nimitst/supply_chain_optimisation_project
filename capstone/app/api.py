@@ -529,7 +529,9 @@ def supply_graph(source: str = "", q: str = "", material: str = "", run: str = "
         raise HTTPException(404, str(e))
     g = ctx.pop("g")
     ctx["run"] = _run(ctx["run"]) if ctx["run"] else None
-    ctx["solved"] = [{"run_id": r["run_id"], "label": runs.label(r)} for r in ctx["solved"]]
+    ctx["solved"] = [{"run_id": r["run_id"], "label": runs.label(r), "dataset_version_id": r["dataset_version_id"],
+                      "policy_configuration_id": r["policy_configuration_id"], "finished_at": r["finished_at"]}
+                     for r in ctx["solved"]]
     ctx["changed"] = {"nodes": ctx["changed"][0], "arcs": [list(a) for a in ctx["changed"][1]]}
     ctx["found"] = {"kind": ctx["found"][0], "id": ctx["found"][1]} if ctx["found"] else None
     ctx["tiers"] = graph.TIER_LABELS

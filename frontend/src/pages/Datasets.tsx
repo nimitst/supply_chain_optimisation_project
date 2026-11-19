@@ -153,7 +153,10 @@ export function DatasetPage() {
       {draft.changes.length > 0
         ? <Changes lineage={lineage} rows={draft.changes} names={draft.names ?? {}} />
         : <p>No unpublished changes.</p>}
-      <Publish lineage={lineage} changes={draft.changes.length} onDone={finished} />
+      {draft.changes.length > 0 || data.versions.length === 0
+        ? <Publish lineage={lineage} changes={draft.changes.length} onDone={finished} />
+        : <p className="note">Nothing to publish. To change data, open a table below, find the record and choose
+          <strong> Change</strong>, or <strong>Add a record</strong>; changes collect here until you publish them.</p>}
 
       <h2>Published versions</h2>
       <Versions lineage={lineage} data={data} onDone={finished} />

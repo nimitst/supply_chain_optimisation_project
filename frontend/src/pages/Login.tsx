@@ -9,7 +9,7 @@ export default function Login() {
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
-  const next = params.get('next')?.startsWith('/') ? params.get('next')! : '/graph'
+  const next = params.get('next')?.startsWith('/') ? params.get('next')! : '/'
 
   if (me) return <Navigate to={next} replace />
 
