@@ -8,3 +8,6 @@ capstone/artifacts/*
 
 # macOS Finder metadata
 .DS_Store
+
+# npm packages (frontend/ and checks/)
+node_modules/
