@@ -1,9 +1,11 @@
 import { useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { query } from '../api'
-import { ErrorBanner, ExportTable } from '../components'
+import { ErrorBanner, ExportTable, RunTag } from '../components'
 import { money } from '../format'
 import { useApi } from '../hooks'
+import { runName } from '../plain'
+import type { RunDetail as RunDetailData } from '../types'
 
 // Results of one run (CAP-F-021..F-023), in three tabs:
 //   plan         what is ordered, shipped, made, held and served, week by week
@@ -48,11 +50,13 @@ export default function Results() {
   const runId = useParams().runId ?? ''
   const [params] = useSearchParams()
   const tab = params.get('tab') ?? 'plan'
+  const run = useApi<RunDetailData>(`/runs/${enc(runId)}`).data?.run
   const base = `/runs/${enc(runId)}/results`
   return (
     <>
-      <p><Link to="/runs">Solve runs</Link> › <Link to={`/runs/${enc(runId)}`}>{runId}</Link> › results</p>
-      <h1>Results of {runId}</h1>
+      <p><Link to="/runs">Solve runs</Link> › <Link to={`/runs/${enc(runId)}`}>{run ? runName(run) : runId}</Link> › plan</p>
+      <h1>The plan{run && <>: {run.dataset_version_id} with {run.policy_configuration_id}</>}</h1>
+      {run && <p><RunTag label={run.label} /><span className="subtle-id">Run {runId}</span></p>}
       <nav className="tabs" aria-label="Results">
         {([['plan', 'Plan by week'], ['constraints', 'Constraints and risk'], ['trace', 'Value trace']] as const).map(([k, label]) => (
           <Link key={k} to={`${base}?tab=${k}`} className={tab === k ? 'active' : undefined}

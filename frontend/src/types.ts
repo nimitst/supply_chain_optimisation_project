@@ -86,7 +86,9 @@ export interface RunSummary {
   run_id: string
   label: string
   state?: string
-  dataset_version_id?: string
+  dataset_version_id: string
+  policy_configuration_id: string
+  finished_at?: string | null
 }
 
 export interface GraphResponse {

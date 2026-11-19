@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { api, query } from '../api'
 import { ExportTable, RunTag } from '../components'
+import { runName, runStatus } from '../plain'
 import type { Approval, ArcLane, GraphArc, GraphResponse, Lane } from '../types'
 
 // Supply graph (CAP-F-011..F-013). The selection lives in the URL (?source=&q=&material=&run=&period=),
@@ -72,7 +73,7 @@ export default function Graph() {
         <li>select a line to see its lanes week by week</li>
         {data.material && <li>only arcs approved for {data.material} are drawn strongly</li>}
       </ul>
-      {data.run && <p>Solved flows of <Link to={`/runs/${encodeURIComponent(data.run.run_id)}`}>{data.run.run_id}</Link>{' '}
+      {data.run && <p>Showing the flows of <Link to={`/runs/${encodeURIComponent(data.run.run_id)}`}>{runName(data.run)}</Link>{' '}
         <RunTag label={data.run.label} /></p>}
       {data.changes.length > 0 && <p>{data.changes.length} field change{data.changes.length !== 1 && 's'} in this draft
         touch {data.changed.nodes.length} site{data.changed.nodes.length !== 1 && 's'}; see{' '}
@@ -115,9 +116,10 @@ export default function Graph() {
                     aria-label={`${n.id} ${n.name}, ${tiers[n.tier]}${roleText}${n.changed ? ', changed in draft' : ''}`}>
                 <title>{`${n.id} · ${n.name}`}</title>
                 <rect x={n.x} y={n.y} width={view.box_w} height={view.box_h} rx={5} />
-                <text x={n.x + 8} y={n.y + 15} className="id">{mark}{n.id}{n.changed && ' ✎'}</text>
-                <text x={n.x + 8} y={n.y + 31} className="name">{n.name.length > 33 ? `${n.name.slice(0, 32)}…` : n.name}</text>
-                <text x={n.x + 8} y={n.y + 45} className="detail">{n.detail}</text>
+                {twoLines(`${mark}${n.name}${n.changed ? ' ✎' : ''}`).map((line, i) => (
+                  <text key={i} x={n.x + 8} y={n.y + 15 + i * 14} className="title">{line}</text>
+                ))}
+                <text x={n.x + 8} y={n.y + 45} className="detail">{n.id} · {n.detail}</text>
               </Link>
             )
           })}
@@ -224,7 +226,7 @@ function Controls({ data, selection, onShow }: { data: GraphResponse; selection:
         <label htmlFor="run">Show solved flows of</label>
         <select id="run" value={form.run} onChange={set('run')}>
           <option value="">No run</option>
-          {data.solved.map((r) => <option key={r.run_id} value={r.run_id}>{r.run_id} ({r.label})</option>)}
+          {data.solved.map((r) => <option key={r.run_id} value={r.run_id}>{runName(r)} ({runStatus(r.label).text})</option>)}
         </select>
       </div>
       <div className="actions">
@@ -411,4 +413,13 @@ function LaneWeeks({ lane: l, start, period, hasRun }:
       </ExportTable>
     </>
   )
+}
+
+// A site name on up to two lines of about 30 characters, split between words
+function twoLines(text: string, width = 31): string[] {
+  if (text.length <= width) return [text]
+  const cut = text.lastIndexOf(' ', width)
+  const first = text.slice(0, cut > 0 ? cut : width)
+  const rest = text.slice(first.length).trim()
+  return [first, rest.length > width ? `${rest.slice(0, width - 1)}…` : rest]
 }

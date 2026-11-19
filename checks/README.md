@@ -10,6 +10,7 @@ on port 8001 inside one database transaction that is rolled back when it stops, 
 | `timings.py` | CAP-N-005 responses within 2 s | `capstone/docs/evidence/response_times.{csv,md}` |
 | `trace_run.py RUN_ID` | CAP-N-007 a change traced to its run | `capstone/docs/evidence/trace_<run>.md` |
 | `unseen_dataset.py` | CAP-F-005 a dataset the product wasn't built around | `capstone/docs/evidence/unseen_dataset.md` |
+| `screenshots.mjs <dir> [prefixes]` | design review | screenshots of the core screens at 1280×720 |
 
 ```bash
 python checks/serve_rollback.py &          # leave running; Ctrl+C or kill to roll back

@@ -10,6 +10,7 @@ const AXE = readFileSync(new URL('./node_modules/axe-core/axe.min.js', import.me
 const RUN = 'RUN-BASE-v1-20261106T120940Z-0e70ee'
 const RUN2 = 'RUN-BASE-v1-20261105T114909Z-10c5e2'
 const PAGES = [
+  ['Start here (home)', '/app/'],
   ['Datasets', '/app/datasets'],
   ['One dataset (draft, publish, versions)', '/app/datasets/BASE'],
   ['A table', '/app/datasets/BASE/supply_contracts?q=Clearwater'],

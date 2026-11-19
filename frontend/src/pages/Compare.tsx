@@ -2,6 +2,7 @@ import { Link, NavLink, useSearchParams } from 'react-router'
 import { query } from '../api'
 import { ErrorBanner, ExportTable, RunTag } from '../components'
 import { change, inUnit, money, when } from '../format'
+import { runName, runStatus } from '../plain'
 import { useApi } from '../hooks'
 import type { Benchmark as BenchmarkData, Comparison, MetricRow, Run, RunCard, RunsResponse } from '../types'
 
@@ -30,8 +31,7 @@ function useSolvedRuns() {
   return { solved: data?.runs.filter((r) => r.state === 'SUCCEEDED') ?? null, error }
 }
 
-const runOption = (r: Run) =>
-  `${r.dataset_version_id} · ${r.policy_configuration_id} · ${when(r.finished_at)} · ${r.label}`
+const runOption = (r: Run) => `${runName(r)} · ${runStatus(r.label).text}`
 
 // The latest run of each (dataset, policy) set against the latest baseline run where exactly
 // one input differs: stress scenarios and authored datasets under the same policy, and other
@@ -106,8 +106,9 @@ function RunCards({ base, comparison }: { base: RunCard; comparison: RunCard }) 
         <section key={title} className="card" aria-label={title}>
           <h3>{title}</h3>
           <p><strong>{r.dataset_version_id}</strong> with <strong>{r.policy_configuration_id}</strong></p>
-          <p><RunTag label={r.label} /> {r.solver_status}</p>
-          <p className="note"><Link to={`/runs/${encodeURIComponent(r.run_id)}`}>{r.run_id}</Link>, finished {when(r.finished_at)}</p>
+          <p><RunTag label={r.label} /></p>
+          <p className="note"><Link to={`/runs/${encodeURIComponent(r.run_id)}`}>Open the run</Link>, finished {when(r.finished_at)}
+            <span className="subtle-id">{r.run_id}</span></p>
         </section>
       ))}
     </div>
@@ -153,10 +154,10 @@ function ComparisonView({ c }: { c: Comparison }) {
         ? `${c.comparison.dataset_version_id} vs ${c.base.dataset_version_id}`
         : `${c.comparison.policy_configuration_id} vs ${c.base.policy_configuration_id} on ${c.base.dataset_version_id}`}
         {' '}<span className="tag neutral">{c.effect}</span></h2>
-      <p>{what} <span className="note">Comparison {c.comparison_id}.</span></p>
+      <p>{what}</p>
       {stale.length > 0 && <p className="banner warn" role="alert">
-        {stale.map((r) => `${r.run_id} is ${r.label}`).join('; ')}. The comparison is shown, but it is not
-        the current recommendation.</p>}
+        {stale.map((r) => `${runName(r)} is ${runStatus(r.label).text.toLowerCase()}`).join('; ')}. The comparison is
+        shown, but it is not the current recommendation.</p>}
       <RunCards base={c.base} comparison={c.comparison} />
 
       <ul className="tiles" aria-label="Headline">
@@ -280,7 +281,7 @@ function BenchmarkView({ b }: { b: BenchmarkData }) {
       </p>
       <p>{b.explanation}</p>
       <p className="note">Rule for plan differences: {b.aggregate_rule}.</p>
-      <p><RunTag label={b.run.label} /> <Link to={`/runs/${encodeURIComponent(b.run.run_id)}`}>{b.run.run_id}</Link></p>
+      <p><Link to={`/runs/${encodeURIComponent(b.run.run_id)}`}>{runName(b.run)}</Link> <RunTag label={b.run.label} /></p>
 
       {GRAINS.map(([grain, title]) => (
         <section key={grain} aria-labelledby={`g-${grain}`}>

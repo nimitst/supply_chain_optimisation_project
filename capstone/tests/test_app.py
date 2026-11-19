@@ -126,7 +126,7 @@ def test_every_page_has_the_same_main_menu(client):
     import re
     from capstone.paths import REPO_ROOT
     items = json.loads((REPO_ROOT / "frontend" / "src" / "nav.json").read_text())["items"]
-    assert {"Datasets", "Incoterms", "Policies", "Supply graph", "Solve runs", "Compare", "Decision summary",
+    assert {"Start here", "Datasets", "Incoterms", "Policies", "Supply graph", "Solve runs", "Compare", "Decision summary",
             "Glossary"} == {i["label"] for i in items}
     login(client)
     for url in ["/", "/datasets", "/datasets/BASE", "/datasets/BASE/materials", "/policies"]:
