@@ -365,7 +365,8 @@ export function RecordPage() {
         <p className="actions-row">
           <button type="button" onClick={() => setMode('edit')}>Change</button>{' '}
           <button type="button" className="secondary" onClick={() => setMode('end')}>End-date</button>{' '}
-          <button type="button" className="secondary" onClick={() => setMode('retire')}>Retire</button>
+          <button type="button" className="secondary" onClick={() => setMode('retire')}>Retire</button>{' '}
+          <Link className="button secondary" to={`/datasets/${enc(lineage)}/${enc(master)}/new${query({ from: key })}`}>Copy as a new record</Link>
         </p>
       )}
       {mode === 'edit' && cur && (
@@ -420,11 +421,13 @@ export function RecordPage() {
 export function RecordNew() {
   const { lineage = '', master = '' } = useParams()
   const navigate = useNavigate()
-  // The fields come from any record of the table; a copy of the first one is a starting point
-  const { data: list, error } = useApi<MasterRecords>(`/datasets/${enc(lineage)}/masters/${enc(master)}?limit=1`)
-  const first = list?.records[0]
-  const { data: rec } = useApi<RecordDetail>(first
-    ? `/datasets/${enc(lineage)}/masters/${enc(master)}/records/${enc(first.business_key)}` : null)
+  // The form starts as a copy: of the record given by ?from=, else of the table's first record
+  const [params] = useSearchParams()
+  const from = params.get('from') ?? ''
+  const { data: list, error } = useApi<MasterRecords>(from ? null : `/datasets/${enc(lineage)}/masters/${enc(master)}?limit=1`)
+  const source = from || list?.records[0]?.business_key
+  const { data: rec } = useApi<RecordDetail>(source
+    ? `/datasets/${enc(lineage)}/masters/${enc(master)}/records/${enc(source)}` : null)
 
   if (error) return <ErrorBanner message={error} />
   if (!rec) return <p className="loading">Loading…</p>
@@ -432,7 +435,7 @@ export function RecordNew() {
     <>
       <Crumbs lineage={lineage} master={master} last="new record" />
       <h1>Add a record to {human(master)}</h1>
-      <p>The form starts as a copy of <strong>{first?.name || first?.business_key}</strong>: change the ID fields and
+      <p>The form starts as a copy of <strong>{rec.name || source}</strong>: change the ID fields and
         whatever differs. It goes into the {lineage} draft with the same checks as any change: the IDs it refers to
         must exist, and you need the right role.</p>
       <RecordEditor fields={rec.fields} initial={rec.current?.content ?? {}} names={rec.names} isNew
