@@ -4,6 +4,8 @@
 A stand-in runner replaces the 15-minute solve, so these test the run lifecycle, not
 the model. Each test runs in a rolled-back transaction. Skipped without a database.
 """
+import tempfile
+from pathlib import Path
 import pytest
 
 from capstone.model import network_model as nm
@@ -46,7 +48,10 @@ def pins(conn):
 
 def ok_runner(job, log):
     log("iteration 1: stage 2 4,418,743.85")
-    return {"run_dir": f"/tmp/{job['run_id']}", "status": "feasible_time_limited", "method_classification": "HEURISTIC",
+    run_dir = Path(tempfile.mkdtemp()) / job["run_id"]           # a run whose evidence exists
+    (run_dir / "evaluation").mkdir(parents=True)
+    (run_dir / "evaluation" / "metrics.json").write_text("{}")
+    return {"run_dir": str(run_dir), "status": "feasible_time_limited", "method_classification": "HEURISTIC",
             "stage_1_status": "optimal",
             "stage_1_shortage": 0.0, "stage_2_value_cost": 4418743.85, "validation_pass": True,
             "benchmark_pass": True, "failures": [], "schema_errors": {}}
@@ -185,3 +190,11 @@ def test_worker_connection_commits_each_step(monkeypatch):
     with pytest.raises(SystemExit):
         worker.main(once=True)
     assert seen["autocommit"] is True
+
+
+def test_success_without_its_evidence_files_says_so(conn, pins, tmp_path):
+    # CAP-V-007: a cost with nothing behind it must not look like a usable result
+    job = queued_and_claimed(conn, pins)
+    gone = lambda job, log: {**ok_runner(job, log), "run_dir": tmp_path / "deleted"}
+    r = worker.process(conn, job, runner=gone, heartbeat=False)
+    assert r["state"] == "SUCCEEDED" and "EVIDENCE MISSING" in runs.label(r)
