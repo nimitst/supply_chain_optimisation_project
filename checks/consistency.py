@@ -149,6 +149,9 @@ def quotes():
     ref = bench["candidate_stage_2_value_cost_eur"] - float(
         bench["material_difference_explanation"].split("by ")[1].split(" EUR")[0].replace(",", ""))
     checks_total = rec["quantity_checks"] + rec["value_checks"] + rec["unit_cost_checks"]
+    s2 = lambda run: load(ART / run, "metrics.json")["resilience_metrics"]["stage_2_value_cost_eur"]  # noqa: E731
+    atlas = load(ART / "RUN-ATLAS-2027-CHECK", "reconciliation_summary.json")
+    atlas_checks = atlas["quantity_checks"] + atlas["value_checks"] + atlas["unit_cost_checks"]
     return [
         # (document, the text it must contain, where that number comes from)
         ("method_report.md", f"{meta['stage_2_value_cost']:,.2f}", f"{BASE_RUN} run_metadata stage 2"),
@@ -162,6 +165,14 @@ def quotes():
         ("method_report.md", f"{met['demand_quantity']:,.1f}", "BASE demand"),
         ("method_report.md", f"{met['closing_inventory_quantity']:,.1f} units", "units left at P12"),
         ("method_report.md", f"{round(meta['runtime_seconds'])} s", "run time"),
+        ("validation_report.md", f"{checks_total:,} checks", "validator checks"),
+        ("validation_report.md", f"{meta['stage_2_value_cost']:,.2f}", "BASE stage 2"),
+        ("validation_report.md", f"{ref:,.2f}", "BASE reference"),
+        ("validation_report.md", f"{bench['published_reproduction_ceiling_eur']:,.2f}", "benchmark ceiling"),
+        *[("validation_report.md", f"{s2(r):,.2f}", r) for r in (
+            "RUN-SCN-02-v1-20261022T091739Z-982151", "RUN-SCN-05-v1-20261022T091740Z-a28a67",
+            "RUN-BASE-v1-20261105T114909Z-10c5e2", "RUN-ATLAS-2027-CHECK")],
+        ("validation_report.md", f"{atlas_checks:,} checks", "ATLAS-2027 validator checks"),
     ]
 
 
