@@ -4,6 +4,7 @@
 2. The validator must pass the model's own evidence files.
 3. The validator must catch deliberately broken evidence (CAP-V-008).
 """
+import json
 import pandas as pd
 import pytest
 
@@ -98,3 +99,15 @@ def test_soft_safety_stock_only_at_the_listed_pools():
     policy["resilience"]["soft_safety_stock_pools"] = ["NODE-0001/MAT-0001"]
     with pytest.raises(nm.PolicyError, match="no SOFT safety stock"):
         nm.load_data(BASE_DATA, policy)
+
+
+def test_solver_stages_report_incumbent_bound_and_gap(fixture_run, run_dir):
+    # CAP-M-006: every stage of every iteration, with the kept iteration marked
+    writer.write_solver_stages(fixture_run, run_dir, "RUN-TEST")
+    report = json.loads((run_dir / "evaluation" / "solver_stages.json").read_text())
+    assert [it["selected"] for it in report["iterations"]].count(True) == 1
+    stages = report["iterations"][0]["stages"]
+    assert [s["stage"] for s in stages] == ["WEIGHTED_SHORTAGE", "REALISED_COST_PROXY", "SURPLUS_AND_ACTIVATION_TIEBREAK"]
+    for s in stages:
+        assert s["incumbent"] is not None and s["bound"] is not None
+        assert s["relative_gap"] >= 0
