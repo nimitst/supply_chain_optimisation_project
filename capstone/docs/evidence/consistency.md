@@ -1,7 +1,7 @@
 # Consistency of reports, exports and app views (CAP-V-007)
 
-Run on 20 Nov 2026 10:26 UTC with `python checks/consistency.py`.
-Result: **PASS**, 188 of 188 checks.
+Run on 20 Nov 2026 10:55 UTC with `python checks/consistency.py`.
+Result: **PASS**, 197 of 197 checks.
 
 Each run's own evidence files (`run_metadata.json`, `metrics.json`) are the source of truth. The
 check compares them with the database row the app lists, the API the screens read (run page, plan
@@ -20,7 +20,7 @@ before submission.
 | app: plan by week | 55 | 0 |
 | decision summary | 22 | 0 |
 | comparison export | 6 | 0 |
-| write-ups | 11 | 0 |
+| write-ups | 20 | 0 |
 
 ## Failures
 
@@ -220,5 +220,14 @@ before submission.
 | write-ups | method_report.md | quotes 9,301.8 | pass | BASE demand |
 | write-ups | method_report.md | quotes 6,153.3 units | pass | units left at P12 |
 | write-ups | method_report.md | quotes 799 s | pass | run time |
+| write-ups | validation_report.md | quotes 33,455 checks | pass | validator checks |
+| write-ups | validation_report.md | quotes 4,416,877.52 | pass | BASE stage 2 |
+| write-ups | validation_report.md | quotes 4,466,380.63 | pass | BASE reference |
+| write-ups | validation_report.md | quotes 4,511,044.88 | pass | benchmark ceiling |
+| write-ups | validation_report.md | quotes 4,449,937.13 | pass | RUN-SCN-02-v1-20261022T091739Z-982151 |
+| write-ups | validation_report.md | quotes 4,495,626.55 | pass | RUN-SCN-05-v1-20261022T091740Z-a28a67 |
+| write-ups | validation_report.md | quotes 4,426,686.64 | pass | RUN-BASE-v1-20261105T114909Z-10c5e2 |
+| write-ups | validation_report.md | quotes 4,427,035.92 | pass | RUN-ATLAS-2027-CHECK |
+| write-ups | validation_report.md | quotes 33,438 checks | pass | ATLAS-2027 validator checks |
 
 </details>

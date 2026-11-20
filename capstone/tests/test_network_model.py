@@ -81,6 +81,44 @@ def test_unit_cost_not_weighted_average_is_caught(run_dir):
     assert any(f.startswith("unit_cost") for f in failures(run_dir))
 
 
+def edit_pool(run_dir, pick, change):
+    """Change one roll-forward row chosen by `pick(df) -> index`, with `change(row) -> dict`."""
+    path = run_dir / "solution" / "inventory_cost_rollforward.csv"
+    df = pd.read_csv(path)
+    i = pick(df)
+    for col, val in change(df.loc[i]).items():
+        df.loc[i, col] = val
+    df.to_csv(path, index=False)
+    return df.loc[i]
+
+
+def test_value_in_an_empty_pool_is_caught(run_dir):
+    # CAP-V-004 zero pool: an empty pool can't hold value (or a unit cost) to pass on
+    edit_pool(run_dir, lambda df: df.index[df.pool_quantity == 0][0],
+              lambda r: {"pool_value_eur": 100.0, "pool_unit_cost_eur": 1.0})
+    assert any(f.startswith(("value", "unit_cost")) for f in failures(run_dir))
+
+
+def test_outflow_at_a_different_unit_cost_is_caught(run_dir):
+    # CAP-V-004 common outflow cost: every unit leaving a pool in a period carries the pool's
+    # one unit cost; a shipment valued cheaper than its pool is an error
+    path = run_dir / "solution" / "shipments.csv"
+    df = pd.read_csv(path)
+    df.loc[0, "source_pool_unit_cost_eur"] *= 0.8
+    df.loc[0, "dispatched_value_eur"] = df.loc[0, "quantity"] * df.loc[0, "source_pool_unit_cost_eur"]
+    df.to_csv(path, index=False)
+    assert any(f.startswith(("value", "unit_cost")) for f in failures(run_dir))
+
+
+def test_artificial_dilution_is_caught(run_dir):
+    # CAP-V-004 artificial dilution: phantom units in a pool lower its unit cost even when the
+    # file's own value / quantity arithmetic is made consistent
+    edit_pool(run_dir, lambda df: df.index[df.pool_quantity > 0][0],
+              lambda r: {"pool_quantity": r.pool_quantity + 50,
+                         "pool_unit_cost_eur": r.pool_value_eur / (r.pool_quantity + 50)})
+    assert any(f.startswith(("quantity", "unit_cost")) for f in failures(run_dir))
+
+
 BASE_DATA = DATASETS / "BASE" / "data"
 
 
