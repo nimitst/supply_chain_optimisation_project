@@ -1,0 +1,59 @@
+{
+  "taken_at": "2026-11-20T09:40:17+00:00",
+  "database_server_started": "2026-11-04T14:31:00+00:00",
+  "tables": {
+    "Master record versions (current and history)": {
+      "rows": 39016,
+      "sha256": "40ab04f79d38f84dc4ba7269484a5e8ad516e668af4585b6ab1904a45fe9a836"
+    },
+    "Open drafts (uncommitted-to-a-version changes)": {
+      "rows": 6,
+      "sha256": "6c36a2c838c917775b87244b99348ce6b284cc7aeac15a11871bbeed36e329ab"
+    },
+    "Published dataset versions": {
+      "rows": 11,
+      "sha256": "49f7bf8d1d5e4de4b70e96d1baa35c98fe2f0bc8985468260c352a3a95bfc70a"
+    },
+    "Published version members": {
+      "rows": 61259,
+      "sha256": "f2db1c473efde1930f9f4bfa243c3c17d2ec277c018e6edebd2bc24ed1bcdca4"
+    },
+    "Policy configurations": {
+      "rows": 3,
+      "sha256": "ee15b3b7224ed0e74a699517154c5fcc5ab7fd6cf29114b691130ce580c76ba1"
+    },
+    "Role grants": {
+      "rows": 8,
+      "sha256": "8f4d5d3507136213d23b48a89a53e15ffc2b394ffab1f6e8237b53b44a1b6e4c"
+    },
+    "Authority decisions": {
+      "rows": 55,
+      "sha256": "cb81485193ebd3fd7ed18a7f71caea7f24ecdcd868acf3a4bc4b929691435cbb"
+    },
+    "Solve runs": {
+      "rows": 21,
+      "sha256": "90703c42b94401fa5485f0f77dcd841fa93dbb37f1f2f85fdb0084233afb3929"
+    },
+    "Run events": {
+      "rows": 63,
+      "sha256": "b7447de840a947222551e7c72e6d5c9eafcda92d2313937f9875fc20b5695b4e"
+    },
+    "App users": {
+      "rows": 1,
+      "sha256": "01eb95b6faa59289ee7b0512b549e99ba5ead3cdee230ee156fd5f1916057c2f"
+    }
+  },
+  "runs_by_state": {
+    "FAILED": 1,
+    "INFEASIBLE": 1,
+    "INTERRUPTED": 2,
+    "SUCCEEDED": 17
+  },
+  "latest_versions": [
+    "DEMO@v5",
+    "DEMO@v4",
+    "DEMO@v3",
+    "DEMO@v2",
+    "DEMO@v1"
+  ]
+}

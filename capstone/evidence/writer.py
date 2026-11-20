@@ -21,7 +21,8 @@ from capstone.model.network_model import CAPITALISED, NON_CAPITALISED, ledger_en
 
 SOLUTION_FILES = ["orders.csv", "shipments.csv", "production.csv", "inventory_cost_rollforward.csv",
                   "demand_service.csv", "cost_component_ledger.csv", "cost_lineage.csv"]
-EVALUATION_FILES = ["run_metadata.json", "metrics.json", "constraint_report.csv", "reconciliation_summary.json"]
+EVALUATION_FILES = ["run_metadata.json", "metrics.json", "constraint_report.csv", "reconciliation_summary.json",
+                    "solver_stages.json"]
 
 
 def sha256_file(path):
@@ -378,6 +379,33 @@ def write_metrics(r, run_dir, run_id, dsv, validation):
     return obj
 
 
+def write_solver_stages(r, run_dir, run_id):
+    """Incumbent, bound and gap for every stage of every iteration (CAP-M-006).
+
+    run_metadata.json has room for one incumbent/bound/gap only (its schema is closed), so the
+    full picture goes here: which stage stopped on its time limit, how far its incumbent may be
+    from the best possible value, and which iteration's plan was kept.
+    """
+    def stage(name, status, objective, bound, seconds):
+        gap = (abs(objective - bound) / max(1.0, abs(objective))
+               if objective is not None and bound is not None else None)
+        return {"stage": name, "status": status, "incumbent": num(objective) if objective is not None else None,
+                "bound": num(bound) if bound is not None else None,
+                "absolute_gap": num(abs(objective - bound)) if gap is not None else None,
+                "relative_gap": num(gap) if gap is not None else None, "seconds": seconds}
+    selected = min(r.iterations, key=lambda it: it["stage2"])["iteration"]
+    write_json(run_dir / "evaluation" / "solver_stages.json", {
+        "run_id": run_id,
+        "note": ("Stage 1 and 3 incumbents are exact model objectives. Stage 2's MILP objective is the linear "
+                 "cost proxy (insurance, duty and markup at estimated unit values); exact_stage_2_eur is the "
+                 "value-model result for the same plan, and the kept plan is the iteration with the lowest one."),
+        "selected_iteration": selected,
+        "iterations": [{"iteration": it["iteration"], "proxy_stage_2_eur": num(it["proxy"]),
+                        "exact_stage_2_eur": num(it["stage2"]), "selected": it["iteration"] == selected,
+                        "stages": [stage(*s) for s in it["stages"]]} for it in r.iterations],
+    })
+
+
 def write_run_metadata(r, run_dir, ident, run_id, info, validation):
     stages = r.stages
     worst = ("infeasible" if any(s.status == "infeasible" for s in stages) else
@@ -385,6 +413,7 @@ def write_run_metadata(r, run_dir, ident, run_id, info, validation):
              "feasible_time_limited" if any(s.status == "feasible_time_limited" for s in stages) else
              "best_found")
     last_mip = [s for s in stages if s.objective is not None][-1]
+    write_solver_stages(r, run_dir, run_id)
     out_hashes = {}
     for sub, names in [("solution", SOLUTION_FILES), ("evaluation", EVALUATION_FILES)]:
         for name in names:

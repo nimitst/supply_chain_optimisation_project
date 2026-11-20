@@ -367,6 +367,10 @@ the period fields of the content (for example capacity rows per period).
 
 ## The BASE method (what to say in the defence)
 
+The full write-ups: [docs/formulation.md](docs/formulation.md) (sets, variables, constraints,
+bounds, objective) and [docs/method_report.md](docs/method_report.md) (method, incumbent/bound/gap,
+departures and how each is validated, limitations).
+
 **Formulation (MINLP).** Layer 1 is a MILP over routes (contract × lane × period):
 integer lots, MOQ, shared lane capacity, contract activation, horizon approval
 share caps, regular and surge production with shared capacity groups, EXCLUSIVE

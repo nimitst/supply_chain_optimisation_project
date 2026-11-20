@@ -204,7 +204,9 @@ def _cell(value):
 def _layout(conn, version, master):
     """Column order and row order of the original file when the version came from a package,
     else the schema's column order and business-key order. Returns (header, {key: position})."""
-    if version["source_package_id"]:
+    # A restored instance has no raw package store (raw tables are made by the importer)
+    has_raw = conn.execute("SELECT to_regclass('raw.source_file') IS NOT NULL").fetchone()[0]
+    if version["source_package_id"] and has_raw:
         cur = conn.cursor()
         cur.execute("SELECT content FROM raw.source_file WHERE package_id = %s AND file_name = %s",
                     (version["source_package_id"], f"{master}.csv"))
