@@ -187,7 +187,7 @@ export interface RunDetail {
 // How the solver reached the plan (run_metadata.json): three stages solved in order
 export interface SolveStory {
   stages: { key: 'WEIGHTED_SHORTAGE' | 'REALISED_COST_PROXY' | 'SURPLUS_AND_ACTIVATION_TIEBREAK';
-            value: number | null; status?: string; seconds?: number }[]
+            value: number | null; status?: string; seconds?: number; gap?: number }[]
   stage_2_lock_relative: number | null
   tiebreak_weights: { terminal_surplus_per_unit: number; per_activation: number } | null
   iterations: number | null

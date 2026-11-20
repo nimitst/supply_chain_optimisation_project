@@ -226,6 +226,9 @@ function HowSolved({ s }: { s: SolveStory }) {
                   ? 'reused from the first pass (service does not depend on cost estimates)'
                   : `${st.seconds.toFixed(1)} s`}</>}
               </p>
+              {st.gap !== undefined && st.status !== 'optimal' &&
+                <p className="note">Proven within {(st.gap * 100).toFixed(2)}% of the best possible
+                  {st.key === 'REALISED_COST_PROXY' ? ' estimated cost' : ' value'} for this stage (solver gap at the time limit).</p>}
               {st.key === 'REALISED_COST_PROXY' && lock !== null &&
                 <p className="note">Lock for stage 3: cost may rise by at most {(lock * 100).toPrecision(2)}% of this
                   value. The figure shown is the exact cost from the value calculation, not the solver's estimate.</p>}

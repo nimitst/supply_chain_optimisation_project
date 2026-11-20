@@ -27,7 +27,7 @@
       "original_value": 0.77,
       "effective_value": 0.9,
       "reason": "Temporary dual-sourcing waiver for P01-P12: the second Dortmund source for Compact Motor Controllers is being requalified, so Cobalt Ridge may carry up to 90% of receipts.",
-      "approved_by": "REPLACE-WITH-APPROVER"
+      "approved_by": "approver:procurement-lead"
     }
   ],
   "interpretations": {

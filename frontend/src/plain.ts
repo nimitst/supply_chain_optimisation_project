@@ -46,6 +46,8 @@ export function runStatus(label: string): Status {
     case 'INFEASIBLE': return { text: 'No plan possible', kind: 'bad', explain: 'Infeasible: no plan can meet the hard rules (for example safety stock) with this data and policy.' }
     case 'INTERRUPTED': return { text: 'Stopped unexpectedly', kind: 'bad', explain: 'Interrupted: the worker stopped reporting progress. Solve again.' }
   }
+  if (tags.includes('EVIDENCE MISSING')) return { text: 'Evidence files missing', kind: 'bad',
+    explain: `${label}. EVIDENCE MISSING: the run's plan and check files are no longer on disk, so its numbers can't be checked, traced or compared. Solve again before using it.` }
   const stale = tags[0].startsWith('STALE')
   const unproven = tags.includes('SHORTAGE NOT PROVEN MINIMAL')
   const notBest = tags.includes('TIME-LIMITED') || tags.includes('HEURISTIC')
