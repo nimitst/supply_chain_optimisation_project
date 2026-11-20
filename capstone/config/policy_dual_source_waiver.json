@@ -1,0 +1,46 @@
+{
+  "name": "DUAL-SOURCE-WAIVER",
+  "description": "DEFAULT plus one approved exception (CAP-F-017): the Cobalt Ridge Site 31 -> Dortmund approval for Compact Motor Controllers (APR-00112) may take up to 90% of Dortmund's receipts instead of 77%. In BASE that cap is 99.9% used.",
+  "objective": {
+    "shortage_weights": {
+      "basis": "SERVICE_WEIGHT"
+    },
+    "stage_2_lock_relative": 1e-07,
+    "tiebreak_weights": {
+      "terminal_surplus_per_unit": 1.0,
+      "per_activation": 1.0
+    }
+  },
+  "resilience": {
+    "enforce_safety_stock": [
+      "HARD"
+    ],
+    "safety_stock_multiplier": 1.0,
+    "soft_safety_stock_from_period": "P04"
+  },
+  "exceptions": [
+    {
+      "exception_id": "EXC-001",
+      "master": "material_flow_approvals",
+      "business_key": "APR-00112",
+      "field": "maximum_approved_share",
+      "original_value": 0.77,
+      "effective_value": 0.9,
+      "reason": "Temporary dual-sourcing waiver for P01-P12: the second Dortmund source for Compact Motor Controllers is being requalified, so Cobalt Ridge may carry up to 90% of receipts.",
+      "approved_by": "REPLACE-WITH-APPROVER"
+    }
+  ],
+  "interpretations": {
+    "objective_order": "WEIGHTED_SHORTAGE; served + terminal closing value + ACTIVATION + HOLDING; terminal surplus + activations",
+    "lead_weeks": "ceil((contract_handling_days + base_transit_days) / 7)",
+    "fx_shipments": "dispatch period rate",
+    "fx_conversion_costs": "production period rate",
+    "fx_activation": "P01 rate",
+    "boundary_source_unit_value": "mean EUR price of the active boundary contracts selling the pool in that period",
+    "surge_premium_currency": "source: EUR; transformation: conversion_costs currency",
+    "approval_share_cap": "horizon: contract receipts <= share x all receipts into the buyer pool",
+    "safety_stock": "HARD always enforced; SOFT enforced only when the policy lists it, from soft_safety_stock_from_period",
+    "setup_cost": "only when setup_required_flag is true",
+    "shortage_penalty": "reported only; never part of stage 2"
+  }
+}
