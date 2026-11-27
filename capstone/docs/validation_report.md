@@ -122,6 +122,7 @@ All with service at 100 % unless stated. Each comparison changes one input only.
 | SCN-05 combined supply, logistics and demand pressure | 4,495,626.55 | +78,749.03 (+1.78 %) | data effect |
 | RESILIENT@v2 (SOFT buffer at the Dortmund plant) | 4,426,686.64 | +9,809.12 (+0.22 %) | policy effect |
 | Stage 2 and 3 time limits halved (60 s), one pass | 4,460,609.94 | +43,732 (+0.99 %) | method sensitivity |
+| SUPPLIER-EXIT@v3: Highland Site 21 stops supplying Feedback Sensor Assembly to Clearwater Site 34 after P04 (authored in the product, F-030) | 4,415,452.75 | -1,424.77 (-0.03 %): the 435 units BASE ships in P05 are shipped in P04 instead; no unmet demand | data effect (within the method's sensitivity) |
 | ATLAS-2027 (Birmingham demand +12 %, sea freight +20 %) | 4,427,035.92 | not comparable: short solve, unmet demand 179.8 weighted units, not proven minimal | unseen data |
 
 So the network absorbs both stress scenarios without losing service, at up to 1.8 % more cost. The

@@ -71,6 +71,20 @@ dataset from PostgreSQL instead of the CSV folder).
    python -m capstone.db.masters          # all loaded packages (or name them)
    ```
 
+### Restoring the submitted database (instead of steps 3 and 4)
+
+The submission zip includes `submission/cap001_database.dump`: every dataset version, policy,
+authored change and solve run as submitted, with their evidence in `capstone/artifacts/`. After
+steps 1 and 2, into the empty `cap001` database:
+
+```bash
+python checks/restore_database.py              # restores, and points runs at this copy's capstone/artifacts
+python -m capstone.db.users set-password nimit   # choose any password; this account holds every role
+```
+
+Login accounts are not in the dump. `submission/runs_in_dump.txt` lists every run it contains.
+The zip itself is built with `bash checks/make_submission.sh` from a clean commit.
+
 ### Versioned master records (CAP-D-003 .. D-008)
 
 `master.record_version` holds every version of every record of all 25 masters. The
@@ -196,10 +210,9 @@ separately instead, start the app with `CAP001_START_WORKER=0`.
 
 ### React app and JSON API
 
-The interface is moving to a React app (`frontend/`) in stages. It talks to the JSON API
-under `/api` (documentation at http://127.0.0.1:8000/api/docs), which calls the same
-services as the server pages. Moved so far: sign-in, the supply graph, solve runs,
-comparisons, Incoterms and the decision summary. Datasets, records and policies are still the server pages.
+The interface is a React app (`frontend/`, served at http://127.0.0.1:8000/app/). It talks to the
+JSON API under `/api` (documentation at http://127.0.0.1:8000/api/docs), which calls the same
+services as the older server pages. The submission zip includes the built app (`frontend/dist`).
 
 ```bash
 cd frontend && npm install          # once

@@ -1,6 +1,6 @@
 # Self-review against the requirements
 
-Every requirement in [TASK_REQUIREMENTS.md](../../briefs/TASK_REQUIREMENTS.md), with its status and where to check it. Reviewed on 23 November 2026 against the code, the database and the evidence files in this submission.
+Every requirement in [TASK_REQUIREMENTS.md](../../briefs/TASK_REQUIREMENTS.md), with its status and where to check it. Reviewed on 27 November 2026 against the code, the database and the evidence files in this submission.
 
 - **Implemented**: works in the submitted product, and the evidence named shows it.
 - **Partially implemented**: the capability is built, but part of the required evidence is missing. The gap is stated.
@@ -10,8 +10,8 @@ Every requirement in [TASK_REQUIREMENTS.md](../../briefs/TASK_REQUIREMENTS.md), 
 
 | Status | Requirements |
 |---|---:|
-| Implemented | 64 |
-| Partially implemented | 6 |
+| Implemented | 65 |
+| Partially implemented | 5 |
 | Not implemented | 0 |
 | **Total** | **70** |
 
@@ -21,7 +21,6 @@ Every requirement in [TASK_REQUIREMENTS.md](../../briefs/TASK_REQUIREMENTS.md), 
 |---|---|
 | CAP-F-016 Vary at least one meaningful within-stage objective parameter without changing code or data | Not yet loaded into the database or solved, so there is no run to compare with DEFAULT. |
 | CAP-F-029 Solve and compare selected stress examples as complete planning realities | SCN-01, SCN-03 and SCN-04 were solved but their evidence files were lost; they must be re-solved (about 15 minutes each) before their results can be quoted. |
-| CAP-F-030 Author, validate, publish, solve and compare at least one materially changed dataset (app-launched solve) | The DEMO changes are small (MOQ tweaks). The materially changed SUPPLIER-EXIT dataset still has to be published, solved from the app and compared. |
 | CAP-D-002 Persistent master-data storage; sources, drafts, history, publication and run lineage survive restart | The database-server restart has not been recorded yet (needs administrator rights). |
 | CAP-N-002 Committed changes survive restart; failed writes leave no partial published state | Same gap as CAP-D-002: the database-server restart is still to be recorded. |
 | CAP-N-004 WCAG 2.2 AA on core journeys: keyboard, labels, visible focus, no colour-only meaning, clear errors | Automated checks cover only part of WCAG 2.2 AA. A manual keyboard and screen-reader pass is not recorded. |
@@ -61,7 +60,7 @@ Every requirement in [TASK_REQUIREMENTS.md](../../briefs/TASK_REQUIREMENTS.md), 
 | CAP-F-027 | All six supplied packages import and validate through the same capability | Implemented | All six supplied packages (BASE, SCN-01..05) imported, validated and published through the same import |
 | CAP-F-028 | Reproduce BASE through the submitted recursive-value route without using the reference as input | Implemented | BASE reproduced through the recursive-value route; reference read only by the comparison (validation_report.md section 4) |
 | CAP-F-029 | Solve and compare selected stress examples as complete planning realities | Partially implemented | SCN-02 and SCN-05 solved and compared with BASE (validation_report.md section 8) **Missing:** SCN-01, SCN-03 and SCN-04 were solved but their evidence files were lost; they must be re-solved (about 15 minutes each) before their results can be quoted. |
-| CAP-F-030 | Author, validate, publish, solve and compare at least one materially changed dataset (app-launched solve) | Partially implemented | The authoring journey works end to end in the app (DEMO lineage, app-launched solves on DEMO@v5 and comparison with v4); SUPPLIER-EXIT scenario designed and dry-run checked **Missing:** The DEMO changes are small (MOQ tweaks). The materially changed SUPPLIER-EXIT dataset still has to be published, solved from the app and compared. |
+| CAP-F-030 | Author, validate, publish, solve and compare at least one materially changed dataset (app-launched solve) | Implemented | SUPPLIER-EXIT lineage authored, validated and published in the product (v3: contract CTR-00066 and approval APR-00066 end at P04), solved through the run queue (RUN-SUPPLIER-EXIT-v3-20261127T123145Z-84b868, validation passed) and compared with BASE: service stays 100 %; the plan ships all 435 units on Highland Site 21 -> Clearwater Site 34 in P04, the last allowed week, instead of P05. Cost -0.03 %, inside the solver gap |
 | CAP-F-031 | Apply a policy intervention to an unchanged dataset and distinguish it from a data change | Implemented | RESILIENT@v2 and DUAL-SOURCE-WAIVER@v1 on unchanged BASE; the comparison labels it a policy change, not a data change |
 
 ### Formulation
