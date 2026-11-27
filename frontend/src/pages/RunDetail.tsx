@@ -5,6 +5,7 @@ import { ErrorBanner, ExportTable, RunTag } from '../components'
 import { money, shortage, when } from '../format'
 import { useApi } from '../hooks'
 import { useGlossary } from '../glossary'
+import { methodWords, outcome, runName, solverWords } from '../plain'
 import { FINAL_STATES, type RunDetail as Detail, type SolveStory } from '../types'
 
 // One run: its pinned inputs, outcome, metrics, exceptions, state history and evidence files.
@@ -24,41 +25,46 @@ export default function RunDetail() {
 
   return (
     <>
-      <p><Link to="/runs">Solve runs</Link> › {run.run_id}</p>
-      <h1>{run.run_id}</h1>
+      <p><Link to="/runs">Solve runs</Link> › {runName(run)}</p>
+      <h1>{run.dataset_version_id} with {run.policy_configuration_id}</h1>
       <p>
         <RunTag label={run.label} />{' '}
         {run.freshness && run.freshness !== 'CURRENT' && <span className="note">{run.freshness}</span>}
         {!final && <span className="note"> · updates every 5 seconds</span>}
+        <span className="subtle-id">Run {run.run_id}</span>
       </p>
+      <p className="lead">{outcome(run)}</p>
+      {run.state === 'SUCCEEDED' && (
+        <p className="actions-row">
+          <Link className="button" to={`/runs/${encodeURIComponent(run.run_id)}/results`}>See the plan</Link>{' '}
+          <Link className="button secondary" to={`/decision?run=${encodeURIComponent(run.run_id)}`}>Decision summary</Link>{' '}
+          <Link className="button secondary" to={`/compare?base=${encodeURIComponent(run.run_id)}`}>Compare with another run</Link>{' '}
+          <Link className="button secondary" to={`/graph?run=${encodeURIComponent(run.run_id)}`}>Show on the supply graph</Link>
+          {bench && <>{' '}<Link className="button secondary" to={`/compare/benchmark?run=${encodeURIComponent(run.run_id)}`}>Check against the BASE benchmark</Link></>}
+        </p>
+      )}
       <ErrorBanner message={error} />
+      <h2>Details</h2>
       <table>
         <tbody>
-          <tr><th scope="row">Dataset version</th><td>{run.dataset_version_id}</td></tr>
-          <tr><th scope="row">Policy configuration</th><td>{run.policy_configuration_id}</td></tr>
-          <tr><th scope="row">Method</th><td><code>{JSON.stringify(run.method)}</code> · {run.method_classification ?? ''}</td></tr>
-          <tr><th scope="row">Requested</th><td>{when(run.requested_at)} by {run.requested_by} — {run.purpose}</td></tr>
-          <tr><th scope="row">Solver status</th><td>{run.solver_status ?? '—'}; stage 1: {run.stage_1_status ?? 'not recorded'}</td></tr>
+          <tr><th scope="row">Dataset version</th><td><Link to={`/datasets/${encodeURIComponent(run.dataset_version_id.split('@')[0])}`}>{run.dataset_version_id}</Link></td></tr>
+          <tr><th scope="row">Policy</th><td><Link to={`/policies#${encodeURIComponent(run.policy_configuration_id)}`}>{run.policy_configuration_id}</Link></td></tr>
+          <tr><th scope="row">Requested</th><td>{when(run.requested_at)} by {run.requested_by}: “{run.purpose}”</td></tr>
           <tr><th scope="row">{label('weighted_shortage')}</th><td>{shortage(run.stage_1_shortage)}</td></tr>
           <tr><th scope="row">{label('stage_2_value_cost_eur')}</th><td>{money(run.stage_2_value_cost)}</td></tr>
-          <tr><th scope="row">Independent validation</th><td>{validation}</td></tr>
+          <tr><th scope="row">Independent validation</th><td>{validation === 'passed' ? 'passed: every quantity, value and cost re-checked by separate code'
+            : validation === 'failed' ? 'FAILED: do not use this plan' : '—'}</td></tr>
           {run.benchmark_pass !== null && <tr><th scope="row">BASE benchmark</th>
-            <td>{run.benchmark_pass ? 'passed' : 'failed'}</td></tr>}
-          <tr><th scope="row">Outcome</th><td>{run.message ?? run.progress ?? '—'}</td></tr>
+            <td>{run.benchmark_pass ? 'matches the published reference' : 'differs from the published reference'}</td></tr>}
+          <tr><th scope="row">How it was solved</th><td>{methodWords(run.method)}
+            {run.method_classification === 'HEURISTIC' && <span className="note"> · a heuristic: good plans, checked, but the best one isn’t proven</span>}</td></tr>
+          <tr><th scope="row">Solver result</th><td>Step 1 (Protect service): {solverWords(run.stage_1_status)}; overall: {solverWords(run.solver_status)}
+            <span className="note" title={`${run.stage_1_status ?? '—'} / ${run.solver_status ?? '—'}`}> ({run.solver_status ?? '—'})</span></td></tr>
+          {run.state !== 'SUCCEEDED' && <tr><th scope="row">Message</th><td>{run.message ?? run.progress ?? '—'}</td></tr>}
         </tbody>
       </table>
 
       {run.state === 'QUEUED' && <CancelForm runId={run.run_id} onDone={reload} />}
-      {run.state === 'SUCCEEDED' && (
-        <p>
-          <strong><Link to={`/runs/${encodeURIComponent(run.run_id)}/results`}>Results: plan by week, constraints, value trace</Link></strong>
-          {' · '}<Link to={`/compare?base=${encodeURIComponent(run.run_id)}`}>Compare with another run</Link>
-          {bench && <> · <Link to={`/compare/benchmark?run=${encodeURIComponent(run.run_id)}`}>Compare with the
-            published BASE benchmark</Link></>}
-          {' · '}<Link to={`/graph?run=${encodeURIComponent(run.run_id)}`}>Show its flows on the supply graph</Link>
-          {' · '}<Link to={`/decision?run=${encodeURIComponent(run.run_id)}`}>Decision summary</Link>
-        </p>
-      )}
 
       {solve && <HowSolved s={solve} />}
 
@@ -220,6 +226,9 @@ function HowSolved({ s }: { s: SolveStory }) {
                   ? 'reused from the first pass (service does not depend on cost estimates)'
                   : `${st.seconds.toFixed(1)} s`}</>}
               </p>
+              {st.gap !== undefined && st.status !== 'optimal' &&
+                <p className="note">Proven within {(st.gap * 100).toFixed(2)}% of the best possible
+                  {st.key === 'REALISED_COST_PROXY' ? ' estimated cost' : ' value'} for this stage (solver gap at the time limit).</p>}
               {st.key === 'REALISED_COST_PROXY' && lock !== null &&
                 <p className="note">Lock for stage 3: cost may rise by at most {(lock * 100).toPrecision(2)}% of this
                   value. The figure shown is the exact cost from the value calculation, not the solver's estimate.</p>}

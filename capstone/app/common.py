@@ -82,21 +82,28 @@ def run_detail(conn, run_id):
         meta = d / "evaluation" / "run_metadata.json"
         if meta.exists():
             policy = d / "inputs" / "policy_configuration.json"
+            stages = d / "evaluation" / "solver_stages.json"      # runs since 20 Nov
             detail["solve"] = solve_story(json.loads(meta.read_text()),
-                                          json.loads(policy.read_text()).get("content", {}) if policy.exists() else {})
+                                          json.loads(policy.read_text()).get("content", {}) if policy.exists() else {},
+                                          json.loads(stages.read_text()) if stages.exists() else None)
     return detail
 
 
 STAGE_RE = re.compile(r"(\w+): (\w+) in ([\d.]+)s")
 
 
-def solve_story(meta, policy):
+def solve_story(meta, policy, stage_report=None):
     """How the solver reached this plan, from run_metadata.json: the three lexicographic
     stages in order with each one's result, solver status and time, the value-estimate
     loop, and the final gap. The screen turns this into plain words."""
     stages = {name: {"status": status, "seconds": float(sec)}
               for name, status, sec in STAGE_RE.findall(meta.get("termination_message") or "")}
     objective = policy.get("objective", {})
+    # Each stage's proven gap, from the kept iteration (solver_stages.json, CAP-M-006)
+    kept = next((it for it in (stage_report or {}).get("iterations", []) if it["selected"]), None)
+    for s in (kept or {}).get("stages", []):
+        if s["stage"] in stages and s["relative_gap"] is not None:
+            stages[s["stage"]]["gap"] = s["relative_gap"]
     return {
         "stages": [
             {"key": "WEIGHTED_SHORTAGE", "value": meta.get("stage_1_shortage"), **stages.get("WEIGHTED_SHORTAGE", {})},

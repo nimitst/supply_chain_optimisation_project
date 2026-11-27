@@ -1,12 +1,12 @@
 import { useRef, type ReactNode } from 'react'
+import { runStatus } from './plain'
 
-// One honest word for a run's state (CAP-F-025), coloured the same way as the server pages
-// (capstone/app/templates/_run_tag.html): a stale or failed result never looks current.
+// A run's state in plain words (CAP-F-025), coloured the same way as the server pages: a stale,
+// failed or unproven result never looks current or best. The exact label and what it means are
+// in the tooltip and read out by screen readers.
 export function RunTag({ label }: { label: string }) {
-  const kind = label.startsWith('CURRENT') && !label.includes('NOT PROVEN') ? 'good'
-    : ['FAILED', 'INFEASIBLE', 'INTERRUPTED'].includes(label) ? 'bad'
-    : label.startsWith('STALE') || label.includes('NOT PROVEN') ? 'warn' : 'neutral'
-  return <span className={`tag ${kind}`}>{label}</span>
+  const s = runStatus(label)
+  return <span className={`tag ${s.kind}`} title={s.explain}>{s.text}<span className="sr-only"> ({s.explain})</span></span>
 }
 
 export function ErrorBanner({ message }: { message: string }) {

@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router'
 import { query } from '../api'
 import { ErrorBanner, ExportTable, RunTag } from '../components'
 import { change, inUnit, money, shortage, when } from '../format'
+import { runName, runStatus, solverWords } from '../plain'
 import { useApi } from '../hooks'
 import { useGlossary } from '../glossary'
 import type { DecisionSummary, RunsResponse } from '../types'
@@ -50,7 +51,7 @@ export default function Decision() {
           <select id="run" className="run-choice" value={run} onChange={(e) => setParams(query({ run: e.target.value }))}>
             <option value="">Choose a succeeded run…</option>
             {solved.map((r) => <option key={r.run_id} value={r.run_id}>
-              {r.dataset_version_id} · {r.policy_configuration_id} · {when(r.finished_at)} · {r.label}</option>)}
+              {runName(r)} · {runStatus(r.label).text}</option>)}
           </select>
         </div>
         {data && (
@@ -60,7 +61,7 @@ export default function Decision() {
                     onChange={(e) => setParams(query({ run, baseline: e.target.value }))}>
               <option value="none">No baseline</option>
               {data.baselines.map((b) => <option key={b.run_id} value={b.run_id}>
-                {b.dataset_version_id} · {b.policy_configuration_id} ({b.run_id})</option>)}
+                {b.dataset_version_id} with {b.policy_configuration_id}</option>)}
             </select>
           </div>
         )}
@@ -87,6 +88,10 @@ function Summary({ s, note, setNote, download }:
       <section aria-labelledby="rec-h">
         <h2 id="rec-h">Recommendation</h2>
         <p className={`banner ${kind}`}><strong>{rec.verdict}.</strong> {rec.text}</p>
+        {rec.why && rec.why.length > 0 && <>
+          <h3>Why {rec.verdict === 'ACT' ? 'this verdict' : `"${rec.verdict.toLowerCase()}"`}: what the solver proved</h3>
+          <ul>{rec.why.map((w) => <li key={w}>{w}</li>)}</ul>
+        </>}
         <p className="note">{rec.basis}</p>
         <label htmlFor="note">Planner's recommendation (added to the download)</label>
         <textarea id="note" rows={4} cols={90} value={note} onChange={(e) => setNote(e.target.value)}
@@ -108,7 +113,8 @@ function Summary({ s, note, setNote, download }:
               <td><code>{v.dataset.dataset_content_hash.slice(0, 12)}</code></td></tr>
             <tr><th scope="row">Policy</th><td>{v.policy.policy_configuration_id}</td><td>{v.policy.created_by}</td>
               <td>{when(v.policy.created_at)}</td><td>{v.policy.reason}</td><td><code>{v.policy.content_hash.slice(0, 12)}</code></td></tr>
-            <tr><th scope="row">Run</th><td><Link to={`/runs/${encodeURIComponent(run.run_id)}`}>{run.run_id}</Link></td>
+            <tr><th scope="row">Run</th><td><Link to={`/runs/${encodeURIComponent(run.run_id)}`}>{runName(run)}</Link>
+              <span className="subtle-id">{run.run_id}</span></td>
               <td>{run.requested_by}</td><td>{when(run.finished_at)}</td><td>{run.purpose}</td><td></td></tr>
           </tbody>
         </table>
@@ -186,7 +192,8 @@ function Summary({ s, note, setNote, download }:
           {' '}{val.hard_violations} hard-constraint violations; largest residuals {val.max_quantity_residual.toExponential(1)} units
           and {val.max_value_residual_eur.toExponential(1)} EUR.</li>
         {val.benchmark_pass !== null && <li>BASE benchmark {val.benchmark_pass ? 'reproduced' : 'not reproduced'}.</li>}
-        <li>Solver: {val.solver_status.replace(/_/g, ' ')}; method {val.classification}.{' '}
+        <li>Solver: {solverWords(val.solver_status)}; {val.classification === 'HEURISTIC'
+          ? 'a heuristic method: checked plans, the best one not proven' : `method ${val.classification}`}.{' '}
           <Link to={`/runs/${encodeURIComponent(run.run_id)}`}>How the plan was solved</Link></li>
       </ul>
 

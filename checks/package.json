@@ -1,0 +1,8 @@
+{
+  "name": "cap001-checks",
+  "private": true,
+  "description": "Browser checks for CAP-N-004 (accessibility) and CAP-N-010 (Chrome at 1280x720). See checks/README.md.",
+  "type": "module",
+  "scripts": { "a11y": "node a11y_viewport.mjs" },
+  "devDependencies": { "axe-core": "4.10.2", "playwright-core": "1.49.1" }
+}

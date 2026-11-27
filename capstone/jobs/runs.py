@@ -13,6 +13,7 @@ Run:  python -m capstone.jobs.runs submit --version BASE@v1 --policy DEFAULT@v1 
 import argparse
 import hashlib
 import json
+from pathlib import Path
 import uuid
 from datetime import datetime, timedelta, timezone
 
@@ -145,6 +146,9 @@ def label(run):
     if run["state"] != "SUCCEEDED":
         return run["state"]
     tags = [run["freshness"].split(":")[0]]
+    # A result whose evidence files are gone can't be checked or traced, so it says so (CAP-V-007)
+    if run.get("artifact_dir") is not None and not Path(run["artifact_dir"], "evaluation", "metrics.json").exists():
+        tags.append("EVIDENCE MISSING")
     if run["stage_1_status"] and run["stage_1_status"] != "optimal":
         tags.append("SHORTAGE NOT PROVEN MINIMAL")
     if run["solver_status"] == "feasible_time_limited":

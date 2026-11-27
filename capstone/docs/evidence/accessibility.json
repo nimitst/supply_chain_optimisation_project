@@ -1,0 +1,212 @@
+{
+  "browser": "Google Chrome 154.0.8037.93",
+  "viewport": "1280x720",
+  "when": "2026-11-19T11:09:16.431Z",
+  "pages": [
+    {
+      "name": "Sign in",
+      "path": "/app/login",
+      "loadMs": 550,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "Sign in",
+      "error": null,
+      "violations": []
+    },
+    {
+      "name": "Start here (home)",
+      "path": "/app/",
+      "loadMs": 609,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "Supply planning: start here",
+      "error": null,
+      "violations": []
+    },
+    {
+      "name": "Datasets",
+      "path": "/app/datasets",
+      "loadMs": 561,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "Datasets",
+      "error": null,
+      "violations": []
+    },
+    {
+      "name": "One dataset (draft, publish, versions)",
+      "path": "/app/datasets/BASE",
+      "loadMs": 636,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "BASE",
+      "error": null,
+      "violations": []
+    },
+    {
+      "name": "A table",
+      "path": "/app/datasets/BASE/supply_contracts?q=Clearwater",
+      "loadMs": 560,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "Supply contracts in BASE",
+      "error": null,
+      "violations": []
+    },
+    {
+      "name": "A record and its history",
+      "path": "/app/datasets/BASE/supply_contracts/record?key=CTR-00066",
+      "loadMs": 548,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "contract for Feedback Sensor Assembly from Highland Circuit Materials Site 21 to Clearwater Connector Works Site 34",
+      "error": null,
+      "violations": []
+    },
+    {
+      "name": "Add a record (copy)",
+      "path": "/app/datasets/BASE/shipping_lanes/new?from=LANE-00072",
+      "loadMs": 551,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "Add a record to Shipping lanes",
+      "error": null,
+      "violations": []
+    },
+    {
+      "name": "Policies",
+      "path": "/app/policies",
+      "loadMs": 547,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "Policies",
+      "error": null,
+      "violations": []
+    },
+    {
+      "name": "Incoterms",
+      "path": "/app/incoterms",
+      "loadMs": 636,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "Incoterms",
+      "error": null,
+      "violations": []
+    },
+    {
+      "name": "One Incoterm",
+      "path": "/app/incoterms/BASE/FCA",
+      "loadMs": 638,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "FCA ACTIVE",
+      "error": null,
+      "violations": []
+    },
+    {
+      "name": "Supply graph",
+      "path": "/app/graph",
+      "loadMs": 553,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "Supply graph BASE@v1",
+      "error": null,
+      "violations": []
+    },
+    {
+      "name": "Solve runs",
+      "path": "/app/runs",
+      "loadMs": 530,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "Solve runs",
+      "error": null,
+      "violations": []
+    },
+    {
+      "name": "One run",
+      "path": "/app/runs/RUN-BASE-v1-20261106T120940Z-0e70ee",
+      "loadMs": 529,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "BASE@v1 with DEFAULT@v1",
+      "error": null,
+      "violations": []
+    },
+    {
+      "name": "Results",
+      "path": "/app/runs/RUN-BASE-v1-20261106T120940Z-0e70ee/results",
+      "loadMs": 567,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "The plan: BASE@v1 with DEFAULT@v1",
+      "error": null,
+      "violations": []
+    },
+    {
+      "name": "Compare",
+      "path": "/app/compare?base=RUN-BASE-v1-20261106T120940Z-0e70ee&compare=RUN-BASE-v1-20261105T114909Z-10c5e2",
+      "loadMs": 553,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "Compare",
+      "error": null,
+      "violations": []
+    },
+    {
+      "name": "Decision summary",
+      "path": "/app/decision?run=RUN-BASE-v1-20261105T114909Z-10c5e2&baseline=RUN-BASE-v1-20261106T120940Z-0e70ee",
+      "loadMs": 578,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "Decision summary",
+      "error": null,
+      "violations": []
+    },
+    {
+      "name": "Glossary",
+      "path": "/app/glossary",
+      "loadMs": 530,
+      "horizontalScroll": false,
+      "width": 1280,
+      "h1": "Glossary",
+      "error": null,
+      "violations": []
+    }
+  ],
+  "keyboard": {
+    "focusOrder": [
+      {
+        "tag": "A",
+        "label": "Skip to content",
+        "outline": true
+      },
+      {
+        "tag": "A",
+        "label": "CAP-001 Supply planning",
+        "outline": true
+      },
+      {
+        "tag": "INPUT",
+        "label": "User name",
+        "outline": true
+      },
+      {
+        "tag": "INPUT",
+        "label": "Password",
+        "outline": true
+      },
+      {
+        "tag": "BUTTON",
+        "label": "Sign in",
+        "outline": true
+      },
+      {
+        "tag": "BODY",
+        "label": "Skip to contentCAP-001 Supply ",
+        "outline": false
+      }
+    ],
+    "signedInWithKeyboardOnly": true
+  }
+}

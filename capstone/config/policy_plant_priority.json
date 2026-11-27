@@ -1,0 +1,35 @@
+{
+  "name": "PLANT-PRIORITY",
+  "description": "DEFAULT with one within-stage change (CAP-F-016): stage-1 shortage is weighted by service weight x plant priority, so when not all demand can be served, the higher-priority plants are served first. Data, code and every other setting are the same as DEFAULT.",
+  "objective": {
+    "shortage_weights": {
+      "basis": "SERVICE_WEIGHT_X_PLANT_PRIORITY"
+    },
+    "stage_2_lock_relative": 1e-07,
+    "tiebreak_weights": {
+      "terminal_surplus_per_unit": 1.0,
+      "per_activation": 1.0
+    }
+  },
+  "resilience": {
+    "enforce_safety_stock": [
+      "HARD"
+    ],
+    "safety_stock_multiplier": 1.0,
+    "soft_safety_stock_from_period": "P04"
+  },
+  "exceptions": [],
+  "interpretations": {
+    "objective_order": "WEIGHTED_SHORTAGE; served + terminal closing value + ACTIVATION + HOLDING; terminal surplus + activations",
+    "lead_weeks": "ceil((contract_handling_days + base_transit_days) / 7)",
+    "fx_shipments": "dispatch period rate",
+    "fx_conversion_costs": "production period rate",
+    "fx_activation": "P01 rate",
+    "boundary_source_unit_value": "mean EUR price of the active boundary contracts selling the pool in that period",
+    "surge_premium_currency": "source: EUR; transformation: conversion_costs currency",
+    "approval_share_cap": "horizon: contract receipts <= share x all receipts into the buyer pool",
+    "safety_stock": "HARD always enforced; SOFT enforced only when the policy lists it, from soft_safety_stock_from_period",
+    "setup_cost": "only when setup_required_flag is true",
+    "shortage_penalty": "reported only; never part of stage 2"
+  }
+}

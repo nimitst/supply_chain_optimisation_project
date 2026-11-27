@@ -130,3 +130,31 @@ dl.glossary div { margin: 6px 0; } dl.glossary dt { font-weight: 600; } dl.gloss
 p.lead { font-size: 15px; color: var(--muted); margin-top: -6px; }
 header a.brand { color: inherit; text-decoration: none; }
 header nav { display:flex; flex-wrap: wrap; gap: 2px 0; }
+
+/* Plain-language pass (19 Nov) */
+.sr-only { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
+header .who { display:flex; flex-direction:column; max-width:340px; line-height:1.35; }
+header .who .note { font-size:12px; }
+header button { white-space: nowrap; }
+header a.brand strong { white-space: nowrap; }
+.tag[title] { cursor: help; }
+.run-name { font-weight: 600; }
+.subtle-id { display:block; font-size:12px; color:var(--muted); font-family: ui-monospace, monospace; }
+.steps { list-style:none; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:12px; counter-reset: step; }
+.steps li { border:1px solid var(--line); border-radius:8px; padding:12px 14px; background:var(--panel); counter-increment: step; }
+.steps li::before { content: counter(step); display:inline-flex; width:24px; height:24px; border-radius:50%; align-items:center; justify-content:center; background:var(--accent, #0b57d0); color:#fff; font-weight:700; font-size:13px; margin-right:8px; }
+.steps li h3 { display:inline; font-size:16px; }
+.steps li p { margin:6px 0 8px; }
+a.button.secondary { background: transparent; color: var(--accent); }
+.actions-row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.actions-row a.button { margin: 0; }
+p.lead { color: inherit; margin-top: 4px; }
+svg.graph .node text.title { font-weight: 600; font-size: 12px; }
+svg.graph .node text.detail { font-size: 10.5px; }
+/* Policies: settings side by side, changes from DEFAULT marked (lead review 23 Nov) */
+.policy-grid th[scope=row] { width: 28%; }
+td.differs, .differs-key { background:#fff1e5; box-shadow: inset 3px 0 0 #bc4c00; }
+.differs-key { padding: 0 6px; }
+ul.tight { margin: 0; padding-left: 18px; }
+details.card > summary { cursor: pointer; padding: 4px 0; }
+details.card > summary .subtle-id { display:inline; margin-left: 8px; }
