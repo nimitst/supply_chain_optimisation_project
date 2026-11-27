@@ -238,6 +238,7 @@ def test_decision_summary_links_versions_tradeoff_authority_and_limits(client, c
     assert s["versions"]["dataset"]["dataset_version_id"] == version
     assert s["comparison"]["kind"] == "configuration" and s["comparison"]["base"]["run_id"] == a
     assert s["recommendation"]["verdict"] in ("ACT", "ACT WITH CAUTION", "DO NOT ACT")
+    assert isinstance(s["recommendation"]["why"], list)
     assert {x["role"] for x in s["authority"]["needed"]} >= {"POLICY_OWNER", "PLANNER"}
     assert s["limitations"] and s["validation"]["validation_pass"] is True
     assert s["markdown"].startswith("# Decision summary") and "## Limitations" in s["markdown"]

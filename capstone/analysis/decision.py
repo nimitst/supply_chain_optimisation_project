@@ -117,7 +117,17 @@ def _validation(run, d):
             "max_quantity_residual": rec.get("maximum_quantity_residual"),
             "max_value_residual_eur": rec.get("maximum_value_residual_eur"),
             "solver_status": meta.get("status"), "classification": meta.get("formulation_classification"),
-            "relative_gap": meta.get("relative_gap"), "termination": meta.get("termination_message")}
+            "relative_gap": meta.get("relative_gap"), "relative_gap_cost": _cost_gap(d),
+            "termination": meta.get("termination_message")}
+
+
+def _cost_gap(d):
+    """Relative gap of step 2 (lowest cost) in the kept pass, or None for runs without solver_stages.json."""
+    f = d / "evaluation" / "solver_stages.json"
+    if not f.is_file():
+        return None
+    it = next(i for i in json.loads(f.read_text())["iterations"] if i["selected"])
+    return next((st.get("relative_gap") for st in it["stages"] if st["stage"] == "REALISED_COST_PROXY"), None)
 
 
 def _holders(conn, role):
@@ -170,13 +180,13 @@ def _limitations(run, validation, versions):
     return out
 
 
-def _recommendation(run, validation, metrics, comparison):
+def _recommendation(run, validation, metrics, comparison, d):
     """(verdict, text): a templated reading of the evidence, never stronger than it."""
     if run["state"] != "SUCCEEDED" or validation["validation_pass"] is False:
-        return "DO NOT ACT", f"The run is {run['label']} and has no validated plan. Fix the cause and re-solve."
+        return "DO NOT ACT", f"The run is {run['label']} and has no validated plan. Fix the cause and re-solve.", []
     if not run["label"].startswith("CURRENT"):
         return "DO NOT ACT", (f"The result is {run['label']}. Re-solve against the current dataset and policy "
-                              "versions before acting on it.")
+                              "versions before acting on it."), []
     caution = validation["solver_status"] == "feasible_time_limited"
     service = metrics["service_rate"]
     lines = [f"The plan serves {service:.2%} of demand"
@@ -200,8 +210,17 @@ def _recommendation(run, validation, metrics, comparison):
                              "if that service is worth the cost.")
             else:
                 lines.append(f"Using {what} keeps service the same and changes cost by {dc:+,.0f} EUR ({pct:+.2%}); "
-                             f"stock at P12 changes by {inv:+,.0f} units. Its benefit is the buffer it holds against "
-                             "a future disruption, not service today: adopt it if that protection is worth the cost.")
+                             f"stock at P12 changes by {inv:+,.0f} units.")
+                # The "buffer" reading only fits a policy that adds safety stock (e.g. RESILIENT), not every policy
+                if any(x["setting"].startswith("resilience.") for x in comparison.get("policy_changes", [])):
+                    lines.append("Its benefit is the buffer it holds against a future disruption, not service today: "
+                                 "adopt it if that protection is worth the cost.")
+                else:
+                    lines.append("With service unchanged, adopt it only if the cost difference is real and worth it.")
+            gap = validation["relative_gap_cost"]
+            if caution and gap is not None and abs(pct) < gap:
+                lines.append(f"The cost difference ({pct:+.2%}) is smaller than how far the cost step could still be "
+                             f"from the cheapest plan ({gap:.1%}), so it may come from the time limit, not the policy.")
         else:
             what = f"{run['dataset_version_id']} (against {base['dataset_version_id']})"
             lines.append(f"Under {what} service changes by {ds:+.2%} and cost by {dc:+,.0f} EUR ({pct:+.2%}). "
@@ -210,12 +229,51 @@ def _recommendation(run, validation, metrics, comparison):
             if ds < -1e-9:
                 verdict = "ACT WITH CAUTION"
                 lines.append("Demand is at risk in this reality: act on the plan and escalate the shortages below.")
-    if caution and verdict == "ACT":
-        verdict = "ACT WITH CAUTION"
-        lines.append("Part of the solve was time-limited, so treat the cost, and any cost difference against the "
-                     "baseline, as approximate: a time-limited solve can land on a different plan for reasons "
-                     "unrelated to the change.")
-    return verdict, " ".join(lines)
+    why = []
+    if caution:
+        why = _proof_status(d)
+        if verdict == "ACT":
+            verdict = "ACT WITH CAUTION"
+            lines.append("The caution is about cost, not about the plan's validity: see why below.")
+    return verdict, " ".join(lines), why
+
+
+# Lead review (23 Nov): "'act with caution': why does it say 'not proven best'?" The verdict
+# said only "part of the solve was time-limited". This says, per step, what was proven and how
+# far the time-limited steps could still be from the best, from evaluation/solver_stages.json.
+_STEP = {"WEIGHTED_SHORTAGE": "Step 1, Protect service",
+         "REALISED_COST_PROXY": "Step 2, Lowest total plan cost",
+         "SURPLUS_AND_ACTIVATION_TIEBREAK": "Step 3, Tie-break"}
+
+
+def _proof_status(d):
+    f = d / "evaluation" / "solver_stages.json"
+    if not f.is_file():   # runs before 20 Nov 2026 have no per-step file
+        return ["At least one step stopped at its time limit with a valid plan, so the plan's cost is not proven "
+                "lowest. Treat the cost, and any cost difference against the baseline, as approximate."]
+    data = json.loads(f.read_text())
+    it = next(i for i in data["iterations"] if i["selected"])
+    out = []
+    for st in it["stages"]:
+        step, gap = _STEP.get(st["stage"], st["stage"]), st.get("relative_gap")
+        if st["status"] == "optimal":
+            out.append(f"{step}: proven best." + (" No plan can leave less demand unmet."
+                                                  if st["stage"] == "WEIGHTED_SHORTAGE" else ""))
+        elif st["status"] != "feasible_time_limited":
+            out.append(f"{step}: {st['status'].replace('_', ' ')}.")
+        elif st["stage"] == "WEIGHTED_SHORTAGE":
+            out.append(f"{step}: stopped at its time limit ({st['seconds']:.0f} s). Less unmet demand might be "
+                       f"possible (gap {gap:.1%}).")
+        elif st["stage"] == "REALISED_COST_PROXY":
+            out.append(f"{step}: stopped at its time limit ({st['seconds']:.0f} s) with a valid plan. The cheapest "
+                       f"plan could cost up to {gap:.1%} less (on the solver's cost estimate). This is why the plan "
+                       "is 'not proven best': treat its cost, and any cost difference against the baseline, as "
+                       "approximate. A longer time limit can narrow the gap.")
+        else:
+            out.append(f"{step}: stopped at its time limit with a valid plan. This only affects how simple the plan "
+                       "is (leftover stock, number of shipments); it cannot make service or cost worse.")
+    out.append("The plan passed every independent check (stock balances, costs, hard rules), so it is valid to act on.")
+    return out
 
 
 # =============================================================================
@@ -232,7 +290,7 @@ def build(conn, run_id, baseline_id=None):
     comparison = cmp.explain_runs(conn, baseline_id, run_id) if baseline_id else None
     kind = comparison["kind"] if comparison else None
     validation = _validation(run, d)
-    verdict, text = _recommendation(run, validation, metrics, comparison)
+    verdict, text, why = _recommendation(run, validation, metrics, comparison, d)
     return {
         "run": {k: run.get(k) for k in ("run_id", "label", "state", "freshness", "requested_by", "requested_at",
                                         "finished_at", "purpose", "dataset_version_id", "policy_configuration_id")},
@@ -249,7 +307,7 @@ def build(conn, run_id, baseline_id=None):
                    "critical_service_rate": metrics["resilience_metrics"].get("critical_service_rate")},
         "demand_at_risk": _demand_at_risk(d, names),
         "validation": validation,
-        "recommendation": {"verdict": verdict, "text": text,
+        "recommendation": {"verdict": verdict, "text": text, "why": why,
                            "basis": "Generated from the evidence by fixed rules; the planner's own judgement is added separately."},
         "authority": _authority(conn, run, versions, d, kind),
         "limitations": _limitations(run, validation, versions),
@@ -260,7 +318,8 @@ def markdown(s, planner_note=""):
     r, v, p, val, rec = s["run"], s["versions"], s["plan"], s["validation"], s["recommendation"]
     c = s["comparison"]
     lines = [f"# Decision summary: {r['dataset_version_id']} with {r['policy_configuration_id']}", "",
-             f"**{rec['verdict']}.** {rec['text']}", "", f"_{rec['basis']}_", ""]
+             f"**{rec['verdict']}.** {rec['text']}", ""] + [f"- {w}" for w in rec.get("why", [])] \
+            + ([""] if rec.get("why") else []) + [f"_{rec['basis']}_", ""]
     if planner_note.strip():
         lines += ["## Planner's recommendation", "", planner_note.strip(), ""]
     lines += ["## Versions", "", "| | Version | By | Purpose / reason | Hash |", "|---|---|---|---|---|",

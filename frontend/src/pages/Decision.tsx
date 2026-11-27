@@ -88,6 +88,10 @@ function Summary({ s, note, setNote, download }:
       <section aria-labelledby="rec-h">
         <h2 id="rec-h">Recommendation</h2>
         <p className={`banner ${kind}`}><strong>{rec.verdict}.</strong> {rec.text}</p>
+        {rec.why && rec.why.length > 0 && <>
+          <h3>Why {rec.verdict === 'ACT' ? 'this verdict' : `"${rec.verdict.toLowerCase()}"`}: what the solver proved</h3>
+          <ul>{rec.why.map((w) => <li key={w}>{w}</li>)}</ul>
+        </>}
         <p className="note">{rec.basis}</p>
         <label htmlFor="note">Planner's recommendation (added to the download)</label>
         <textarea id="note" rows={4} cols={90} value={note} onChange={(e) => setNote(e.target.value)}

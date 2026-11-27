@@ -369,7 +369,7 @@ export interface DecisionSummary {
                 reconciliation_pass: boolean; hard_violations: number; max_quantity_residual: number;
                 max_value_residual_eur: number; solver_status: string; classification: string;
                 relative_gap: number | null; termination: string }
-  recommendation: { verdict: 'ACT' | 'ACT WITH CAUTION' | 'DO NOT ACT'; text: string; basis: string }
+  recommendation: { verdict: 'ACT' | 'ACT WITH CAUTION' | 'DO NOT ACT'; text: string; why?: string[]; basis: string }
   authority: { so_far: { step: string; by: string; role: string }[];
                needed: { role: string; for: string; holders: string[] }[] }
   limitations: string[]

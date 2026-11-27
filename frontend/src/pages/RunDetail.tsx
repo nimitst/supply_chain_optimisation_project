@@ -58,7 +58,7 @@ export default function RunDetail() {
             <td>{run.benchmark_pass ? 'matches the published reference' : 'differs from the published reference'}</td></tr>}
           <tr><th scope="row">How it was solved</th><td>{methodWords(run.method)}
             {run.method_classification === 'HEURISTIC' && <span className="note"> · a heuristic: good plans, checked, but the best one isn’t proven</span>}</td></tr>
-          <tr><th scope="row">Solver result</th><td>Step 5a (serve customers): {solverWords(run.stage_1_status)}; overall: {solverWords(run.solver_status)}
+          <tr><th scope="row">Solver result</th><td>Step 1 (Protect service): {solverWords(run.stage_1_status)}; overall: {solverWords(run.solver_status)}
             <span className="note" title={`${run.stage_1_status ?? '—'} / ${run.solver_status ?? '—'}`}> ({run.solver_status ?? '—'})</span></td></tr>
           {run.state !== 'SUCCEEDED' && <tr><th scope="row">Message</th><td>{run.message ?? run.progress ?? '—'}</td></tr>}
         </tbody>
