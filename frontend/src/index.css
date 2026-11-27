@@ -151,3 +151,10 @@ a.button.secondary { background: transparent; color: var(--accent); }
 p.lead { color: inherit; margin-top: 4px; }
 svg.graph .node text.title { font-weight: 600; font-size: 12px; }
 svg.graph .node text.detail { font-size: 10.5px; }
+/* Policies: settings side by side, changes from DEFAULT marked (lead review 23 Nov) */
+.policy-grid th[scope=row] { width: 28%; }
+td.differs, .differs-key { background:#fff1e5; box-shadow: inset 3px 0 0 #bc4c00; }
+.differs-key { padding: 0 6px; }
+ul.tight { margin: 0; padding-left: 18px; }
+details.card > summary { cursor: pointer; padding: 4px 0; }
+details.card > summary .subtle-id { display:inline; margin-left: 8px; }

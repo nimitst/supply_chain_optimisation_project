@@ -52,13 +52,13 @@ export function runStatus(label: string): Status {
   const unproven = tags.includes('SHORTAGE NOT PROVEN MINIMAL')
   const notBest = tags.includes('TIME-LIMITED') || tags.includes('HEURISTIC')
   const text = [stale ? 'Out of date' : 'Up to date',
-    unproven ? 'unmet demand not proven lowest' : notBest ? 'valid plan, not proven best' : 'proven best plan'].join(' · ')
+    unproven ? 'unmet demand not proven lowest' : notBest ? 'service proven best · cost not proven lowest' : 'proven best plan'].join(' · ')
   const explain = [
     stale ? 'STALE: its dataset or policy has been withdrawn or replaced by a newer version; solve again before acting on it.'
       : 'CURRENT: it used the latest available dataset and policy versions.',
-    unproven && 'SHORTAGE NOT PROVEN MINIMAL: step 5a stopped at its time limit, so less unmet demand might be possible.',
-    tags.includes('TIME-LIMITED') && 'TIME-LIMITED: the solver stopped at its time limit with a valid plan.',
-    tags.includes('HEURISTIC') && 'HEURISTIC: the method finds good, independently checked plans but does not prove the best one.',
+    unproven && 'SHORTAGE NOT PROVEN MINIMAL: step 1 (Protect service) stopped at its time limit, so less unmet demand might be possible.',
+    tags.includes('TIME-LIMITED') && 'TIME-LIMITED: a later step (cost or tie-break) stopped at its time limit with a valid plan, so the cost is not proven lowest. Service is still proven best unless the tag says otherwise.',
+    tags.includes('HEURISTIC') && 'HEURISTIC: insurance, duty and markup are priced at estimated unit values, so even a finished cost step proves the lowest cost only for those estimates.',
   ].filter(Boolean).join(' ')
   return { text, kind: stale || unproven ? 'warn' : 'good', explain: `${label}. ${explain}` }
 }
@@ -87,8 +87,8 @@ export function outcome(r: RunLike): string {
 // The solve method in words, from the run's method record
 export function methodWords(m: Record<string, string | number>): string {
   const parts = [`${m.solver ?? 'solver'}`]
-  if (m.time_limit_seconds) parts.push(`up to ${m.time_limit_seconds} s for steps 5b and 5c`)
-  if (m.stage1_time_limit_seconds) parts.push(`${m.stage1_time_limit_seconds} s for step 5a`)
+  if (m.time_limit_seconds) parts.push(`up to ${m.time_limit_seconds} s for steps 2 and 3 (cost and tie-break)`)
+  if (m.stage1_time_limit_seconds) parts.push(`${m.stage1_time_limit_seconds} s for step 1 (Protect service)`)
   if (m.iterations) parts.push(`${m.iterations} value-estimate pass${Number(m.iterations) === 1 ? '' : 'es'}`)
   if (m.mip_gap !== undefined) parts.push(`stops within ${(Number(m.mip_gap) * 100).toFixed(2)}% of the best possible`)
   return parts.join(', ')
