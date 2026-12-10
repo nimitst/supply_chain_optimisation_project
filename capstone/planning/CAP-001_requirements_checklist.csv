@@ -28,7 +28,7 @@ CAP-F-026,Functional - Planning,"Produce a decision summary linking versions, ch
 CAP-F-027,Functional - Generality,All six supplied packages import and validate through the same capability,Week 3,Import all 6 packages,Implemented
 CAP-F-028,Functional - Generality,Reproduce BASE through the submitted recursive-value route without using the reference as input,Week 2,BASE reproduction record,Implemented
 CAP-F-029,Functional - Generality,Solve and compare selected stress examples as complete planning realities,Week 3,2 stress scenario runs,Partially implemented
-CAP-F-030,Functional - Generality,"Author, validate, publish, solve and compare at least one materially changed dataset (app-launched solve)",Week 4,User-authored dataset demo,Partially implemented
+CAP-F-030,Functional - Generality,"Author, validate, publish, solve and compare at least one materially changed dataset (app-launched solve)",Week 4,User-authored dataset demo,Implemented
 CAP-F-031,Functional - Generality,Apply a policy intervention to an unchanged dataset and distinguish it from a data change,Week 4,Config comparison demo,Implemented
 CAP-M-001,Formulation,Decision method is an explicit algebraic MILP or MINLP formulation,Week 1-2,Formulation document,Implemented
 CAP-M-002,Formulation,Recursive-value route reproduces the BASE service and objective-quality controls; reference not used as input,Week 2,BASE reproduction record,Implemented
